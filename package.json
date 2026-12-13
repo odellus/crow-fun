@@ -1,0 +1,18 @@
+{
+  "name": "crow-fun",
+  "private": true,
+  "description": "Maximalist crow chat: bun workspace frontend + Rust host backend",
+  "workspaces": [
+    "packages/chat",
+    "packages/aui/*"
+  ],
+  "scripts": {
+    "web:dev": "bun run --cwd packages/web dev",
+    "web:build": "bun run --cwd packages/web build",
+    "web:typecheck": "bun run --cwd packages/web typecheck",
+    "chat:typecheck": "bun run --filter @crow/chat typecheck",
+    "chat:test": "bun run --filter @crow/chat test",
+    "web:e2e": "bun run --cwd packages/web e2e",
+    "stub": "bun run --cwd packages/web stub"
+  }
+}

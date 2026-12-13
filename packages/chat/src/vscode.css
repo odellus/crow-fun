@@ -1,0 +1,58 @@
+/* The same chat components, colored by the workbench rather than a Crow theme.
+   :root is in the selector list because Tailwind declares
+   --color-background: var(--background) there, and a custom property's var()
+   substitutes where it is declared. The webview never sets [data-theme=dark],
+   so without this the reasoning fades inherit white over a dark workbench. */
+body { padding: 0; }
+:root, body, #root, #root .dark {
+  --background: var(--vscode-editor-background);
+  --foreground: var(--vscode-editor-foreground);
+  --card: var(--vscode-editor-background);
+  --card-foreground: var(--vscode-foreground);
+  --popover: var(--vscode-editorWidget-background);
+  --popover-foreground: var(--vscode-editorWidget-foreground);
+  --primary: var(--vscode-button-background);
+  --primary-foreground: var(--vscode-button-foreground);
+  --secondary: var(--vscode-button-secondaryBackground);
+  --secondary-foreground: var(--vscode-button-secondaryForeground);
+  --muted: var(--vscode-textBlockQuote-background);
+  --muted-foreground: var(--vscode-descriptionForeground);
+  --accent: var(--vscode-list-hoverBackground);
+  --accent-foreground: var(--vscode-list-hoverForeground);
+  --border: var(--vscode-panel-border);
+  --input: var(--vscode-input-border);
+  --ring: var(--vscode-focusBorder);
+  --destructive: var(--vscode-errorForeground);
+  --success: var(--vscode-gitDecoration-addedResourceForeground);
+  --warning: var(--vscode-editorWarning-foreground);
+  --sidebar: var(--vscode-sideBar-background);
+  --sidebar-foreground: var(--vscode-sideBar-foreground);
+  --sidebar-border: var(--vscode-sideBar-border);
+  --font-sans: var(--vscode-font-family);
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--vscode-font-family);
+  /* Message bodies inherit this root size. Base it on the EDITOR font size,
+     not the workbench UI size: the conversation then reads at the same
+     baseline as the code and follows editor font-size changes, while the
+     rest of the IDE keeps its own (smaller) UI size. */
+  font-size: var(--vscode-editor-font-size);
+}
+button:focus-visible, textarea:focus-visible, input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+/* The workbench injects `code { background-color: var(--vscode-textPreformat-background) }`
+   into every webview. On the inline <code> inside a terminal cell or a fence
+   that paints a highlight box on every line box; the app's own surfaces carry
+   the color. Unlayered so it beats the injected vscode-default layer, scoped
+   to pre so inline code chips keep their bg-muted. */
+pre code {
+  background-color: transparent;
+  color: inherit;
+}
+.vscode-high-contrast [data-slot="acp-tool-diff"],
+.vscode-high-contrast-light [data-slot="acp-tool-diff"] {
+  border: 1px solid var(--vscode-contrastBorder);
+  box-shadow: none;
+}
