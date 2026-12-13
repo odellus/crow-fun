@@ -1931,3 +1931,981 @@
     color: CanvasText;
   }
 }
+/* ============================================================
+   JACKPOT — MONUMENTAL GOLDEN BUDDHA
+   Append after the existing jackpot.css rules.
+   ============================================================ */
+
+[data-theme="jackpot"] {
+  /* Artwork controls */
+  --jp-buddha-color: #eebc62;
+  --jp-buddha-opacity: 0.68;
+  --jp-buddha-cycle: 32s;
+
+  /* Reading layers */
+  --jp-thread-glass: rgb(25 14 39 / 80%);
+  --jp-sidebar-glass: rgb(33 16 47 / 90%);
+  --jp-header-glass: rgb(37 16 46 / 93%);
+
+  /* Explicit opaque surfaces */
+  --jp-solid-reading-card: #291637;
+  --jp-solid-code: #291637;
+  --jp-solid-composer: #291637;
+  --jp-solid-popover: #321b42;
+}
+
+/* ------------------------------------------------------------
+   Shell stacking contexts
+
+   VelvetBackdrop
+     background: existing velvet gradients
+     decoration: existing corner coins
+     content:
+       z-index 0: Buddha
+       z-index 1: application layout
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-buddha-shell {
+  position: relative;
+  isolation: isolate;
+
+  display: flex;
+  flex-direction: column;
+
+  box-sizing: border-box;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+  overflow: clip;
+
+  background-color: transparent;
+  background-image: none;
+}
+
+[data-theme="jackpot"] .jp-buddha-layout {
+  position: relative;
+  z-index: 1;
+
+  display: flex;
+  flex: 1 1 auto;
+
+  box-sizing: border-box;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  background-color: transparent;
+  background-image: none;
+}
+
+[data-theme="jackpot"] .jp-buddha-main {
+  position: relative;
+
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+
+  box-sizing: border-box;
+
+  min-width: 0;
+  min-height: 0;
+
+  background-color: transparent;
+  background-image: none;
+}
+
+/* ------------------------------------------------------------
+   Absolute, noninteractive background figure
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-buddha {
+  position: absolute;
+  z-index: 0;
+
+  inset: 0;
+
+  display: grid;
+  place-items: center;
+
+  box-sizing: border-box;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+  overflow: clip;
+
+  color: var(--jp-buddha-color);
+
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  container-type: size;
+
+  contain: layout paint;
+}
+
+/*
+ * Fallback sizing for browsers without container query units.
+ *
+ * The figure is slightly taller than the shorter viewport
+ * dimension. Portrait screens use height-driven scaling to
+ * avoid shrinking the figure into a small central icon.
+ */
+
+[data-theme="jackpot"] .jp-buddha__art {
+  position: absolute;
+
+  top: 50%;
+  left: 50%;
+
+  display: block;
+
+  width: auto;
+  height: min(108vh, 116vw);
+
+  max-width: none;
+  max-height: none;
+
+  aspect-ratio: 9 / 10;
+
+  overflow: visible;
+
+  opacity: var(--jp-buddha-opacity);
+
+  transform: translate(-50%, -50%);
+
+  transform-origin: center;
+
+  pointer-events: none;
+  user-select: none;
+
+  shape-rendering: geometricPrecision;
+}
+
+@media (orientation: portrait) {
+  [data-theme="jackpot"] .jp-buddha__art {
+    height: max(112vw, 83vh);
+  }
+}
+
+/*
+ * Preferred sizing: use the actual shell rather than the
+ * browser viewport. This also works inside a resizable app
+ * panel, split window, or embedded chat interface.
+ */
+
+@supports (height: 1cqh) {
+  [data-theme="jackpot"] .jp-buddha__art {
+    height: max(108cqmin, 83cqh);
+  }
+}
+
+/* ------------------------------------------------------------
+   Static artwork appearance
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-buddha__halo {
+  opacity: 0.92;
+}
+
+[data-theme="jackpot"] .jp-buddha__rays {
+  opacity: 0.76;
+
+  transform-box: view-box;
+}
+
+[data-theme="jackpot"] .jp-buddha__stars {
+  opacity: 0.62;
+}
+
+[data-theme="jackpot"] .jp-buddha__halo-light {
+  opacity: 0.13;
+
+  transform-box: view-box;
+  transform-origin: 50% 32.3%;
+}
+
+[data-theme="jackpot"] .jp-buddha__breath {
+  transform-box: view-box;
+
+  /*
+   * SVG coordinate (450, 680).
+   * The seated figure remains anchored at the hips.
+   */
+  transform-origin: 50% 68%;
+}
+
+[data-theme="jackpot"] .jp-buddha__head {
+  transform-box: view-box;
+
+  /* SVG coordinate (450, 405). */
+  transform-origin: 50% 40.5%;
+}
+
+[data-theme="jackpot"] .jp-buddha__torso {
+  transform-box: view-box;
+  transform-origin: 50% 65%;
+}
+
+[data-theme="jackpot"] .jp-buddha__hands {
+  transform-box: view-box;
+
+  /* SVG coordinate (450, 645). */
+  transform-origin: 50% 64.5%;
+}
+
+[data-theme="jackpot"] .jp-buddha__legs,
+[data-theme="jackpot"] .jp-buddha__throne {
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-buddha__lotus-back {
+  transform-box: view-box;
+  transform-origin: 50% 87%;
+}
+
+[data-theme="jackpot"] .jp-buddha__lotus-front {
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-buddha__petal-left,
+[data-theme="jackpot"] .jp-buddha__petal-right,
+[data-theme="jackpot"] .jp-buddha__petal-center {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+}
+
+/* ------------------------------------------------------------
+   Synchronized periodic motion
+
+   32 seconds × 80% = 25.60 seconds stillness.
+   32 seconds × 20% =  6.40 seconds movement.
+
+   All animation clocks originate at mount and use the same
+   duration. Phase differences live inside the keyframes.
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-buddha__breath {
+  animation:
+    jp-buddha-breathe
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__head {
+  animation:
+    jp-buddha-head
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__hands {
+  animation:
+    jp-buddha-mudra
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__rays {
+  animation:
+    jp-buddha-rays
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__halo-light {
+  animation:
+    jp-buddha-halo-sweep
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__stars {
+  animation:
+    jp-buddha-stars
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__petal-left {
+  animation:
+    jp-buddha-lotus-left
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__petal-right {
+  animation:
+    jp-buddha-lotus-right
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .jp-buddha__petal-center {
+  animation:
+    jp-buddha-lotus-center
+    var(--jp-buddha-cycle)
+    ease-in-out
+    infinite;
+}
+
+/* ------------------------------------------------------------
+   Reading-surface treatment
+
+   Only this outer reading surface is translucent.
+   Never apply opacity to the reading element itself, because
+   doing so would also reduce foreground text opacity.
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-reading-surface {
+  position: relative;
+
+  min-width: 0;
+  min-height: 0;
+
+  background-color: var(--jp-thread-glass);
+  background-image: none;
+
+  color: var(--foreground);
+
+  opacity: 1;
+
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-theme="jackpot"]
+  .jp-buddha-main
+  > .jp-reading-surface {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+/*
+ * Use this class on otherwise opaque structural wrappers
+ * inside the thread. It belongs on layout elements only,
+ * never on code cards, tool results, or diff containers.
+ */
+
+[data-theme="jackpot"] .jp-thread-transparent {
+  background-color: transparent;
+  background-image: none;
+}
+
+/*
+ * Body copy remains fully opaque.
+ * These selectors do not modify Prism token colors,
+ * inline-code backgrounds, or semantic diff colors.
+ */
+
+[data-theme="jackpot"]
+  .jp-reading-surface
+  .jp-message-body {
+  color: var(--foreground);
+
+  opacity: 1;
+
+  text-shadow: none;
+}
+
+/* ------------------------------------------------------------
+   Sidebar and header
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-sidebar-frame {
+  position: relative;
+
+  background-color: var(--jp-sidebar-glass);
+
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(118 39 95 / 7%) 0%,
+      transparent 16%,
+      transparent 84%,
+      rgb(118 39 95 / 6%) 100%
+    );
+
+  color: var(--sidebar-foreground);
+
+  border-inline-end: 1px solid #a86b38;
+
+  box-shadow:
+    inset -2px 0 0 rgb(255 222 133 / 8%),
+    4px 0 15px rgb(8 2 15 / 20%);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-chrome {
+  background-color: var(--jp-header-glass);
+
+  background-image:
+    linear-gradient(
+      180deg,
+      rgb(100 35 78 / 30%) 0%,
+      rgb(49 19 55 / 18%) 52%,
+      rgb(37 16 46 / 10%) 100%
+    );
+
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------
+   Fully opaque functional surfaces
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-card-surface {
+  background-color: var(--jp-solid-reading-card);
+  background-image: none;
+
+  color: var(--card-foreground);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-tool-surface {
+  background-color: var(--jp-solid-reading-card);
+  background-image: none;
+
+  color: var(--card-foreground);
+
+  border-color: var(--border);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-code-surface {
+  background-color: var(--jp-solid-code);
+  background-image: none;
+
+  color: var(--card-foreground);
+
+  opacity: 1;
+}
+
+/*
+ * Standard markdown fenced code blocks also remain opaque,
+ * even when no dedicated jp-code-surface class is attached.
+ *
+ * Do not target pre code span or .token here: Prism must
+ * retain its independent syntax colors.
+ */
+
+[data-theme="jackpot"] .jp-reading-surface pre {
+  background-color: var(--jp-solid-code);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-diff-surface {
+  background-color: var(--jp-solid-code);
+  background-image: none;
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-diff-inserted,
+[data-theme="jackpot"]
+  .jp-reading-surface
+  pre.jp-diff-inserted {
+  background-color: var(--jp-diff-added-background);
+  background-image: none;
+
+  color: var(--code-inserted);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-diff-deleted,
+[data-theme="jackpot"]
+  .jp-reading-surface
+  pre.jp-diff-deleted {
+  background-color: var(--jp-diff-removed-background);
+  background-image: none;
+
+  color: var(--code-deleted);
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-composer-surface {
+  position: relative;
+
+  background-color: var(--jp-solid-composer);
+  background-image: none;
+
+  color: var(--card-foreground);
+
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+
+  opacity: 1;
+
+  box-shadow:
+    inset 0 1px 0 rgb(255 239 181 / 5%),
+    0 4px 12px rgb(10 2 16 / 18%);
+}
+
+[data-theme="jackpot"]
+  .jp-composer-surface:focus-within {
+  border-color: var(--ring);
+
+  box-shadow:
+    0 0 0 2px rgb(255 220 131 / 19%),
+    0 4px 12px rgb(10 2 16 / 18%);
+}
+
+[data-theme="jackpot"] .jp-popover-surface {
+  background-color: var(--jp-solid-popover);
+  background-image: none;
+
+  color: var(--popover-foreground);
+
+  opacity: 1;
+}
+
+/* ============================================================
+   BUDDHA KEYFRAMES
+   ============================================================ */
+
+/*
+ * 25.60s — movement begins.
+ * 28.48s — inhalation reaches its peak.
+ * 31.68s — exhalation finishes.
+ */
+
+@keyframes jp-buddha-breathe {
+  0%,
+  80% {
+    transform:
+      translateY(0)
+      scale(1, 1);
+  }
+
+  89% {
+    transform:
+      translateY(-3px)
+      scale(1.009, 1.018);
+  }
+
+  92% {
+    transform:
+      translateY(-2.5px)
+      scale(1.008, 1.015);
+  }
+
+  99%,
+  100% {
+    transform:
+      translateY(0)
+      scale(1, 1);
+  }
+}
+
+/*
+ * The head lifts slightly with the breath.
+ * No blinking or expression changes.
+ */
+
+@keyframes jp-buddha-head {
+  0%,
+  81% {
+    transform:
+      translateY(0)
+      rotate(0deg);
+  }
+
+  89% {
+    transform:
+      translateY(-2.5px)
+      rotate(-0.45deg);
+  }
+
+  94% {
+    transform:
+      translateY(-1px)
+      rotate(-0.15deg);
+  }
+
+  99%,
+  100% {
+    transform:
+      translateY(0)
+      rotate(0deg);
+  }
+}
+
+/*
+ * Hands lift together in the meditation gesture.
+ * The upper arms remain visually joined to the shoulders.
+ */
+
+@keyframes jp-buddha-mudra {
+  0%,
+  82% {
+    transform:
+      translateY(0)
+      scale(1);
+  }
+
+  89% {
+    transform:
+      translateY(-7px)
+      scale(1.006);
+  }
+
+  92% {
+    transform:
+      translateY(-7px)
+      scale(1.006);
+  }
+
+  98%,
+  100% {
+    transform:
+      translateY(0)
+      scale(1);
+  }
+}
+
+/* Halo rays brighten without flashing. */
+
+@keyframes jp-buddha-rays {
+  0%,
+  80% {
+    opacity: 0.76;
+  }
+
+  88% {
+    opacity: 0.97;
+  }
+
+  92% {
+    opacity: 0.92;
+  }
+
+  100% {
+    opacity: 0.76;
+  }
+}
+
+/*
+ * Moving arcs of light inside the fixed halo.
+ * Reset rotation while invisible to avoid a visible jump.
+ */
+
+@keyframes jp-buddha-halo-sweep {
+  0%,
+  80% {
+    opacity: 0.13;
+    transform: rotate(0deg);
+  }
+
+  84% {
+    opacity: 0.29;
+    transform: rotate(8deg);
+  }
+
+  90% {
+    opacity: 0.68;
+    transform: rotate(43deg);
+  }
+
+  96% {
+    opacity: 0.18;
+    transform: rotate(77deg);
+  }
+
+  98% {
+    opacity: 0;
+    transform: rotate(86deg);
+  }
+
+  98.1% {
+    opacity: 0;
+    transform: rotate(0deg);
+  }
+
+  100% {
+    opacity: 0.13;
+    transform: rotate(0deg);
+  }
+}
+
+/* Restrained stationary stars, not twinkling particles. */
+
+@keyframes jp-buddha-stars {
+  0%,
+  83% {
+    opacity: 0.62;
+  }
+
+  90% {
+    opacity: 0.88;
+  }
+
+  98%,
+  100% {
+    opacity: 0.62;
+  }
+}
+
+/* Lotus petals gently unfold and settle. */
+
+@keyframes jp-buddha-lotus-left {
+  0%,
+  83% {
+    transform: rotate(0deg);
+  }
+
+  91% {
+    transform: rotate(-2.2deg);
+  }
+
+  99%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes jp-buddha-lotus-right {
+  0%,
+  83% {
+    transform: rotate(0deg);
+  }
+
+  91% {
+    transform: rotate(2.2deg);
+  }
+
+  99%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes jp-buddha-lotus-center {
+  0%,
+  83% {
+    transform: scaleY(1);
+  }
+
+  91% {
+    transform: scaleY(1.025);
+  }
+
+  99%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+/* ============================================================
+   RESPONSIVE ART DIRECTION
+   ============================================================ */
+
+/*
+ * Wider displays: preserve the complete seated silhouette,
+ * allowing a small crop at the outer halo and throne edges.
+ */
+
+@media (min-aspect-ratio: 16/9) {
+  [data-theme="jackpot"] .jp-buddha__art {
+    height: 110vh;
+  }
+}
+
+@supports (height: 1cqh) {
+  @media (min-aspect-ratio: 16/9) {
+    [data-theme="jackpot"] .jp-buddha__art {
+      height: max(110cqmin, 83cqh);
+    }
+  }
+}
+
+/*
+ * Small portrait screens intentionally crop the outermost
+ * rays and lotus petals rather than reducing the figure
+ * until it resembles an icon.
+ */
+
+@media (max-width: 640px) {
+  [data-theme="jackpot"] {
+    --jp-buddha-opacity: 0.61;
+    --jp-thread-glass: rgb(25 14 39 / 82%);
+    --jp-sidebar-glass: rgb(33 16 47 / 94%);
+  }
+
+  [data-theme="jackpot"] .jp-buddha__art {
+    height: max(116vw, 86vh);
+  }
+}
+
+@supports (height: 1cqh) {
+  @media (max-width: 640px) {
+    [data-theme="jackpot"] .jp-buddha__art {
+      height: max(116cqmin, 86cqh);
+    }
+  }
+}
+
+/* ============================================================
+   REDUCED MOTION — FULLY STATIC ARTWORK
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="jackpot"] .jp-buddha__breath,
+  [data-theme="jackpot"] .jp-buddha__head,
+  [data-theme="jackpot"] .jp-buddha__hands,
+  [data-theme="jackpot"] .jp-buddha__rays,
+  [data-theme="jackpot"] .jp-buddha__halo-light,
+  [data-theme="jackpot"] .jp-buddha__stars,
+  [data-theme="jackpot"] .jp-buddha__petal-left,
+  [data-theme="jackpot"] .jp-buddha__petal-right,
+  [data-theme="jackpot"] .jp-buddha__petal-center {
+    animation: none;
+    transition: none;
+  }
+
+  [data-theme="jackpot"] .jp-buddha__breath,
+  [data-theme="jackpot"] .jp-buddha__head,
+  [data-theme="jackpot"] .jp-buddha__hands,
+  [data-theme="jackpot"] .jp-buddha__halo-light,
+  [data-theme="jackpot"] .jp-buddha__petal-left,
+  [data-theme="jackpot"] .jp-buddha__petal-right,
+  [data-theme="jackpot"] .jp-buddha__petal-center {
+    transform: none;
+  }
+
+  [data-theme="jackpot"] .jp-buddha__rays {
+    opacity: 0.76;
+  }
+
+  [data-theme="jackpot"] .jp-buddha__halo-light {
+    opacity: 0.13;
+  }
+
+  [data-theme="jackpot"] .jp-buddha__stars {
+    opacity: 0.62;
+  }
+}
+
+/* ============================================================
+   HIGH CONTRAST — RESTORE OPAQUE READING AREAS
+   ============================================================ */
+
+@media (prefers-contrast: more) {
+  [data-theme="jackpot"] {
+    --jp-buddha-opacity: 0.38;
+
+    --jp-thread-glass: #190e27;
+    --jp-sidebar-glass: #21102f;
+    --jp-header-glass: #25102e;
+  }
+
+  [data-theme="jackpot"] .jp-reading-surface,
+  [data-theme="jackpot"] .jp-sidebar-frame,
+  [data-theme="jackpot"] .jp-chrome {
+    background-image: none;
+  }
+}
+
+/* ============================================================
+   FORCED COLORS — REMOVE DECORATION ENTIRELY
+   ============================================================ */
+
+@media (forced-colors: active) {
+  [data-theme="jackpot"] .jp-buddha {
+    display: none;
+  }
+
+  [data-theme="jackpot"] .jp-buddha-shell,
+  [data-theme="jackpot"] .jp-buddha-layout,
+  [data-theme="jackpot"] .jp-buddha-main,
+  [data-theme="jackpot"] .jp-reading-surface,
+  [data-theme="jackpot"] .jp-sidebar-frame,
+  [data-theme="jackpot"] .jp-chrome,
+  [data-theme="jackpot"] .jp-card-surface,
+  [data-theme="jackpot"] .jp-tool-surface,
+  [data-theme="jackpot"] .jp-code-surface,
+  [data-theme="jackpot"] .jp-reading-surface pre,
+  [data-theme="jackpot"] .jp-composer-surface,
+  [data-theme="jackpot"] .jp-popover-surface,
+  [data-theme="jackpot"] .jp-diff-surface {
+    background: Canvas;
+    color: CanvasText;
+
+    box-shadow: none;
+  }
+
+  [data-theme="jackpot"] .jp-diff-inserted {
+    background: Canvas;
+    color: CanvasText;
+
+    border-inline-start: 3px solid CanvasText;
+  }
+
+  [data-theme="jackpot"] .jp-diff-deleted {
+    background: Canvas;
+    color: CanvasText;
+
+    border-inline-start: 3px dashed CanvasText;
+  }
+}
+
+/* Avoid showing an unstyled decorative SVG outside Jackpot. */
+
+html:not([data-theme="jackpot"]) .jp-buddha {
+  display: none;
+}
+
+
+/* ------------------------------------------------------------
+   Host adaptation — @crow/chat thread internals
+
+   The web host keeps the composer inside the thread's sticky
+   viewport footer, so the opaque wrappers between the reading
+   surface and the message list are cleared here rather than in
+   the shared components. Functional surfaces stay opaque.
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-reading-surface .aui-thread-root,
+[data-theme="jackpot"]
+  .jp-reading-surface
+  .aui-thread-viewport-footer {
+  background-color: transparent;
+  background-image: none;
+}
+
+[data-theme="jackpot"]
+  .jp-reading-surface
+  [data-slot="aui_composer-shell"] {
+  background-color: var(--jp-solid-composer);
+  background-image: none;
+}
+

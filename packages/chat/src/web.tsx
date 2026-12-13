@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Settings2Icon } from "lucide-react";
 import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
 import { useAuiState } from "@assistant-ui/react";
-import { DragonDivider, JackpotTurnCelebration, VelvetBackdrop, WingedBanner } from "@/components/jackpot";
+import { DragonDivider, JackpotTurnCelebration, ScreenBuddha, VelvetBackdrop, WingedBanner } from "@/components/jackpot";
 import { useThemeName } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { ChatSession, ChatThread } from "@/components/chat-session";
@@ -168,9 +168,9 @@ function App() {
         protocol={settings.protocol === "auto" ? "auto" : (Number(settings.protocol) as 1 | 2)}
       >
         {(sessionError) => (
-          <div className="flex h-full min-h-0">
+          <div className="flex h-full min-h-0 min-w-0 flex-1">
             <ThreadSidebar />
-            <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+            <div className={cn("relative flex h-full min-h-0 min-w-0 flex-1 flex-col", jackpot && "jp-buddha-main")}>
               <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
               {jackpot && <DragonDivider className="shrink-0 py-1" />}
               {(error ?? sessionError) && (
@@ -198,7 +198,12 @@ function App() {
     </>
   );
   return jackpot ? (
-    <VelvetBackdrop className="h-full">{body}</VelvetBackdrop>
+    <VelvetBackdrop className="h-full">
+      <div className="jp-buddha-shell">
+        <ScreenBuddha />
+        <div className="jp-buddha-layout">{body}</div>
+      </div>
+    </VelvetBackdrop>
   ) : (
     <div className="h-full">{body}</div>
   );

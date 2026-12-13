@@ -6,3 +6,5 @@ export { ConfettiBurst, JackpotTurnCelebration } from "./confetti-burst";
 export { SlotCounter, JackpotContextGauge } from "./slot-counter";
 export type { SlotCounterProps, JackpotContextGaugeProps } from "./slot-counter";
 export { VelvetBackdrop } from "./velvet-backdrop";
+export { ScreenBuddha } from "./screen-buddha";
+export type { ScreenBuddhaProps } from "./screen-buddha";
