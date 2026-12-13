@@ -181,8 +181,9 @@ async fn supervise(
         if let Some(driver) = driver {
             driver.abort();
         }
-        match &outcome {
-            Ok(()) => last_error = None,
+        let mut received = None;
+        match outcome {
+            Ok(ctrl) => { last_error = None; received = ctrl; }
             Err(e) => {
                 last_error = Some(e.to_string());
                 tracing::warn!(error = %e, "agent connection ended");
@@ -193,6 +194,13 @@ async fn supervise(
             s.last_error = last_error.clone();
         });
 
+        // A Restart/Stop the connection loop already consumed is applied here;
+        // one that arrived after the connection ended is still in the channel.
+        match received {
+            Some(Control::Restart(next)) => { spec = next; continue 'supervisor; }
+            Some(Control::Stop) => return,
+            _ => {}
+        }
         match control.try_recv() {
             Ok(Control::Restart(next)) => { spec = next; continue 'supervisor; }
             Ok(Control::Stop) | Err(mpsc::error::TryRecvError::Disconnected) => return,
@@ -211,7 +219,7 @@ async fn run_connection(
     inbox: &mut mpsc::UnboundedReceiver<BrowserFrame>,
     control: &mut mpsc::Receiver<Control>,
     status: &watch::Sender<Status>,
-) -> Result<(), AcpError> {
+) -> Result<Option<Control>, AcpError> {
     *proxy.init.lock().unwrap() = Some(negotiated.init.clone());
     status.send_modify(|s| {
         s.state = "running".into();
@@ -223,6 +231,11 @@ async fn run_connection(
     let db_n = db.clone();
     let proxy_n = proxy.clone();
     let proxy_r = proxy.clone();
+    // The control message that ends the loop belongs to the supervisor: a
+    // Restart carries the new spec, and consuming it here without handing it
+    // back would respawn the agent with the old one.
+    let mut received: Option<Control> = None;
+    let slot = &mut received;
 
     Builder::new(Client)
         .name("crow-fun")
@@ -262,16 +275,15 @@ async fn run_connection(
                 tokio::select! {
                     incoming = inbox.recv() => {
                         let Some(BrowserFrame { client_id, frame }) = incoming else { break };
-                        dispatch_browser_frame(&cx, proxy, client_id, frame);
+                        dispatch_browser_frame(&cx, proxy, db, client_id, frame);
                     }
-                    ctrl = control.recv() => match ctrl {
-                        Some(Control::Restart(_)) | Some(Control::Stop) | None => break,
-                    },
+                    ctrl = control.recv() => { *slot = ctrl; break; }
                 }
             }
             Ok(())
         })
-        .await
+        .await?;
+    Ok(received)
 }
 
 /// One browser frame on its way to the agent. `initialize` is answered from
@@ -279,6 +291,7 @@ async fn run_connection(
 fn dispatch_browser_frame(
     cx: &ConnectionTo<Agent>,
     proxy: &Arc<Proxy>,
+    db: &Arc<Db>,
     client_id: u64,
     frame: Value,
 ) {
@@ -299,12 +312,14 @@ fn dispatch_browser_frame(
         Some(id) => {
             let cx = cx.clone();
             let proxy = proxy.clone();
+            let db = db.clone();
             // Outside the dispatch loop: a spawned task may block on the answer.
             tokio::spawn(async move {
                 let msg = match UntypedMessage::new(&method, &params) {
                     Ok(msg) => msg,
                     Err(e) => {
                         let response = json!({"jsonrpc": "2.0", "id": id, "error": {"code": e.code, "message": e.message}});
+                        db.tap_agent(&response);
                         proxy.clients.lock().unwrap().send_to(client_id, &response.to_string());
                         return;
                     }
@@ -321,6 +336,10 @@ fn dispatch_browser_frame(
                     }
                     Err(e) => json!({"jsonrpc": "2.0", "id": id, "error": {"code": e.code, "message": e.message}}),
                 };
+                // Responses to browser requests never pass the notification
+                // tap; without this the db never sees session/new answers and
+                // session rows keep the empty cwd touch_session minted them with.
+                db.tap_agent(&response);
                 proxy.clients.lock().unwrap().send_to(client_id, &response.to_string());
             });
         }
@@ -329,5 +348,107 @@ fn dispatch_browser_frame(
                 let _ = cx.send_notification(msg);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A minimal ACP peer: answers `initialize` with protocolVersion 2,
+    /// then stays alive reading stdin.
+    const FAKE_AGENT: &str = r#"
+import sys, json
+for line in sys.stdin:
+    try:
+        msg = json.loads(line)
+    except ValueError:
+        continue
+    if msg.get("method") == "initialize":
+        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"],
+                          "result": {"protocolVersion": 2}}), flush=True)
+    elif msg.get("method") == "session/new":
+        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"],
+                          "result": {"sessionId": "fake-session-1"}}), flush=True)
+"#;
+
+    fn spec(marker: &str) -> AgentSpec {
+        AgentSpec {
+            command: vec!["python3".into(), "-c".into(), FAKE_AGENT.into(), marker.into()],
+            ..Default::default()
+        }
+    }
+
+    async fn wait_running(status: &mut watch::Receiver<Status>, command: &[String]) -> Status {
+        tokio::time::timeout(Duration::from_secs(15), async {
+            loop {
+                let s = status.borrow_and_update().clone();
+                if s.state == "running" && s.command == command {
+                    return s;
+                }
+                status.changed().await.unwrap();
+            }
+        })
+        .await
+        .expect("agent never reached running with the expected command")
+    }
+
+    #[tokio::test]
+    async fn restart_adopts_the_new_spec_and_stop_stays_stopped() {
+        let dir = std::env::temp_dir().join(format!("crow-fun-host-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Arc::new(Db::open(&dir.join("chat.db")).unwrap());
+
+        let a = spec("a");
+        let b = spec("b");
+        let mut host = start(a.clone(), db.clone());
+        let first = wait_running(&mut host.status, &a.command).await;
+        assert_eq!(first.restarts, 0);
+
+        // The regression: Restart used to be consumed by the connection loop
+        // and dropped, respawning the agent with the OLD spec.
+        host.control.send(Control::Restart(b.clone())).await.unwrap();
+        let second = wait_running(&mut host.status, &b.command).await;
+        assert_eq!(second.restarts, 0, "a requested restart is not a crash restart");
+
+        // A browser request's answer must reach the db tap: the session row
+        // gets the cwd the client asked for, not touch_session's empty one.
+        let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+        let cid = host.proxy.clients.lock().unwrap().register(tx);
+        let request = json!({"jsonrpc": "2.0", "id": 42, "method": "session/new",
+                             "params": {"cwd": "/tmp/crow-fun-test", "mcpServers": []}});
+        db.tap_client(&request); // the bridge taps before handing the frame over
+        host.inbox.send(BrowserFrame { client_id: cid, frame: request }).unwrap();
+        let answer = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .expect("no answer to session/new")
+            .unwrap();
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(answer["result"]["sessionId"], "fake-session-1");
+        let sessions = db.sessions().unwrap();
+        let row = sessions
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["sessionId"] == "fake-session-1")
+            .expect("session row missing");
+        assert_eq!(row["cwd"], "/tmp/crow-fun-test");
+
+        // Stop used to be swallowed the same way, respawning after ~1s.
+        host.control.send(Control::Stop).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if host.status.borrow_and_update().state == "exited" {
+                    return;
+                }
+                host.status.changed().await.unwrap();
+            }
+        })
+        .await
+        .expect("agent never exited after Stop");
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert_eq!(host.status.borrow().state, "exited", "Stop must not respawn the agent");
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
