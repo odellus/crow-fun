@@ -1,0 +1,4 @@
+node_modules/
+backend/target/
+packages/web/dist/
+*.log
