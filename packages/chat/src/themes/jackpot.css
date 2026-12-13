@@ -2908,4 +2908,1265 @@ html:not([data-theme="jackpot"]) .jp-buddha {
   background-color: var(--jp-solid-composer);
   background-image: none;
 }
+/* ============================================================
+   JACKPOT V3 — CELESTIAL STAGE AND BOTTOM CHAT DOCK
+   ============================================================ */
+
+[data-theme="jackpot"] {
+  --jp-stage-height: 56%;
+  --jp-dock-min-height: 19rem;
+
+  --jp-stage-purple: #41143e;
+  --jp-stage-wine: #6c2046;
+  --jp-stage-gold: #ffda71;
+  --jp-stage-cream: #fff0bf;
+  --jp-stage-pink: #f79bb8;
+  --jp-stage-orange: #ffad49;
+
+  /* Undo the previous glass treatment. */
+  --jp-thread-glass: #190e27;
+  --jp-sidebar-glass: #21102f;
+  --jp-header-glass: #301337;
+}
+
+[data-theme="jackpot"] .jp-stage {
+  position: relative;
+  isolation: isolate;
+
+  display: grid;
+
+  grid-template-rows:
+    minmax(
+      0,
+      min(
+        var(--jp-stage-height),
+        calc(100% - var(--jp-dock-min-height) - 12px)
+      )
+    )
+    12px
+    minmax(0, 1fr);
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: #190e27;
+  color: var(--foreground);
+}
+
+[data-theme="jackpot"] .jp-stage__hero {
+  position: relative;
+  isolation: isolate;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+  overflow: clip;
+
+  background-color: #8c5961;
+
+  background-image:
+    radial-gradient(
+      ellipse at 50% 41%,
+      #fffbd7 0%,
+      #ffedb5 22%,
+      #f5c591 44%,
+      #be8491 68%,
+      #6a3c68 100%
+    );
+}
+
+[data-theme="jackpot"] .jp-stage__marquee {
+  position: relative;
+  z-index: 4;
+
+  box-sizing: border-box;
+
+  height: 12px;
+
+  border-top: 2px solid #ffe38d;
+  border-bottom: 2px solid #b66b28;
+
+  background-color: #9d1b2e;
+
+  background-image:
+    radial-gradient(
+      circle at 50% 50%,
+      #fffef0 0,
+      #fff1a5 2px,
+      #ffbd45 3px,
+      transparent 4px
+    ),
+    linear-gradient(
+      180deg,
+      #de5541,
+      #8e152a
+    );
+
+  background-size:
+    17px 8px,
+    100% 100%;
+
+  background-repeat:
+    repeat-x,
+    no-repeat;
+
+  box-shadow:
+    0 -2px 8px rgb(255 186 69 / 50%),
+    0 2px 8px rgb(14 2 22 / 45%);
+
+  pointer-events: none;
+}
+
+[data-theme="jackpot"] .jp-dock {
+  position: relative;
+  z-index: 2;
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: #190e27;
+}
+
+[data-theme="jackpot"] .jp-dock__header {
+  position: relative;
+  z-index: 3;
+
+  min-width: 0;
+
+  background:
+    linear-gradient(
+      180deg,
+      #511c48 0%,
+      #351337 56%,
+      #29102f 100%
+    );
+
+  border-bottom: 1px solid #a9673c;
+
+  box-shadow:
+    inset 0 1px 0 rgb(255 224 149 / 12%),
+    0 3px 12px rgb(9 1 16 / 22%);
+}
+
+[data-theme="jackpot"] .jp-dock__workspace {
+  display: flex;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+[data-theme="jackpot"] .jp-dock__sidebar {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+
+  min-width: 0;
+  min-height: 0;
+
+  max-width: min(24rem, 34vw);
+
+  overflow: auto;
+
+  background-color: #21102f;
+
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(130 42 102 / 9%),
+      transparent 25%
+    );
+
+  border-right: 1px solid #9b604b;
+}
+
+[data-theme="jackpot"] .jp-dock__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: #190e27;
+}
+
+[data-theme="jackpot"] .jp-dock__thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  background: #190e27;
+
+  color: #fff4df;
+
+  opacity: 1;
+
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-theme="jackpot"] .jp-dock__thread > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+[data-theme="jackpot"] .jp-dock__composer {
+  flex: 0 0 auto;
+
+  min-width: 0;
+
+  padding:
+    0.5rem
+    clamp(0.625rem, 2vw, 1.5rem)
+    max(0.75rem, env(safe-area-inset-bottom));
+
+  background:
+    linear-gradient(
+      180deg,
+      #190e27 0%,
+      #24102e 100%
+    );
+
+  border-top: 1px solid #59314d;
+}
+
+/* No decorative artwork behind conversation content. */
+
+[data-theme="jackpot"] .jp-dock .jp-reading-surface {
+  background: #190e27;
+  color: #fff4df;
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-dock .jp-card-surface,
+[data-theme="jackpot"] .jp-dock .jp-tool-surface,
+[data-theme="jackpot"] .jp-dock .jp-code-surface,
+[data-theme="jackpot"] .jp-dock .jp-diff-surface,
+[data-theme="jackpot"] .jp-dock .jp-composer-surface {
+  background-color: #291637;
+  background-image: none;
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-dock pre {
+  background-color: #291637;
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-dock .jp-diff-inserted {
+  background-color: #14372f;
+  color: #79e9ae;
+}
+
+[data-theme="jackpot"] .jp-dock .jp-diff-deleted {
+  background-color: #442032;
+  color: #ff91a2;
+}
+
+/* Keep the existing header ornament compact in the dock. */
+
+[data-theme="jackpot"] .jp-dock .jp-banner__wing {
+  flex-basis: 4.5rem;
+  max-height: 3rem;
+}
+
+[data-theme="jackpot"] .jp-dock .jp-banner__title {
+  font-size: clamp(0.875rem, 1.3vw, 1.2rem);
+}
+
+/* Taller displays can dedicate more room to the artwork. */
+
+@media (min-height: 1000px) {
+  [data-theme="jackpot"] .jp-stage {
+    --jp-stage-height: 58%;
+    --jp-dock-min-height: 24rem;
+  }
+}
+
+@media (max-height: 720px) {
+  [data-theme="jackpot"] .jp-stage {
+    --jp-stage-height: 48%;
+    --jp-dock-min-height: 17rem;
+  }
+}
+
+@media (max-width: 640px) {
+  [data-theme="jackpot"] .jp-stage {
+    --jp-stage-height: 43%;
+    --jp-dock-min-height: 20rem;
+  }
+
+  [data-theme="jackpot"] .jp-dock__sidebar {
+    max-width: 36vw;
+  }
+
+  [data-theme="jackpot"] .jp-dock__composer {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (max-height: 480px) {
+  [data-theme="jackpot"] .jp-stage {
+    --jp-stage-height: 33%;
+    --jp-dock-min-height: 12rem;
+  }
+}
+
+/* ============================================================
+   JACKPOT V3 — THE LIVING PANTHEON
+   ============================================================ */
+
+[data-theme="jackpot"] .jp-pantheon {
+  position: absolute;
+  isolation: isolate;
+
+  inset: 0;
+
+  display: grid;
+  place-items: center;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+  overflow: clip;
+
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  contain: layout paint;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 33%,
+      #fffbd8 0%,
+      #ffdea0 43%,
+      #a96580 80%,
+      #472044 100%
+    );
+}
+
+[data-theme="jackpot"] .jp-pantheon__scene {
+  position: absolute;
+
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  max-width: none;
+  max-height: none;
+
+  overflow: visible;
+
+  pointer-events: none;
+  user-select: none;
+
+  shape-rendering: geometricPrecision;
+
+  opacity: 1;
+}
+
+[data-theme="jackpot"] .jp-pantheon__scene image {
+  image-rendering: auto;
+}
+
+/* ------------------------------------------------------------
+   Independent character movement
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .ph-float,
+[data-theme="jackpot"] .ph-cat-composite {
+  transform-box: fill-box;
+  transform-origin: 50% 56%;
+
+  animation-name: ph-float;
+  animation-duration: var(--ph-period, 5s);
+  animation-delay: var(--ph-phase, 0s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/*
+ * SVG use elements reference the entire poster. Clipping does
+ * not necessarily shrink the geometric transform bounding box.
+ * Explicit view-box pivots keep rotations local to each figure.
+ */
+
+[data-theme="jackpot"] .ph-buddha {
+  transform-box: view-box;
+  transform-origin: 378px 268px;
+}
+
+[data-theme="jackpot"] .ph-jesus {
+  transform-box: view-box;
+  transform-origin: 235px 320px;
+}
+
+[data-theme="jackpot"] .ph-golden-figure {
+  transform-box: view-box;
+  transform-origin: 508px 310px;
+}
+
+[data-theme="jackpot"] .ph-budai {
+  transform-box: view-box;
+  transform-origin: 378px 455px;
+
+  animation-name: ph-joyful-float;
+}
+
+[data-theme="jackpot"] .ph-title {
+  transform-box: view-box;
+  transform-origin: 378px 105px;
+
+  animation-name: ph-title-float;
+}
+
+[data-theme="jackpot"] .ph-sage-left {
+  transform-box: view-box;
+  transform-origin: 260px 385px;
+}
+
+[data-theme="jackpot"] .ph-sage-center {
+  transform-box: view-box;
+  transform-origin: 451px 365px;
+}
+
+[data-theme="jackpot"] .ph-sage-right {
+  transform-box: view-box;
+  transform-origin: 661px 331px;
+}
+
+[data-theme="jackpot"] .ph-lion-left {
+  transform-box: view-box;
+  transform-origin: 94px 381px;
+
+  animation-name: ph-lion-dance;
+}
+
+[data-theme="jackpot"] .ph-lion-right {
+  transform-box: view-box;
+  transform-origin: 572px 390px;
+
+  animation-name: ph-lion-dance;
+  animation-direction: reverse;
+}
+
+[data-theme="jackpot"] .ph-tiger-left {
+  transform-box: view-box;
+  transform-origin: 232px 459px;
+}
+
+[data-theme="jackpot"] .ph-tiger-right {
+  transform-box: view-box;
+  transform-origin: 514px 459px;
+
+  animation-direction: reverse;
+}
+
+[data-theme="jackpot"] .ph-toad-left {
+  transform-box: view-box;
+  transform-origin: 101px 562px;
+
+  animation-name: ph-toad-hop;
+}
+
+[data-theme="jackpot"] .ph-toad-right {
+  transform-box: view-box;
+  transform-origin: 656px 562px;
+
+  animation-name: ph-toad-hop;
+}
+
+[data-theme="jackpot"] .ph-bamboo {
+  transform-box: view-box;
+  transform-origin: 34px 537px;
+
+  animation-name: ph-bamboo-sway;
+}
+
+[data-theme="jackpot"] .ph-ingot-left {
+  transform-box: view-box;
+  transform-origin: 252px 522px;
+}
+
+[data-theme="jackpot"] .ph-ingot-right {
+  transform-box: view-box;
+  transform-origin: 502px 522px;
+}
+
+/* ------------------------------------------------------------
+   Dragons
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .ph-dragon {
+  transform-box: view-box;
+
+  transform-origin:
+    var(--ph-dragon-pivot-x)
+    var(--ph-dragon-pivot-y);
+}
+
+[data-theme="jackpot"] .ph-dragon__body {
+  transform-box: view-box;
+
+  transform-origin:
+    var(--ph-dragon-pivot-x)
+    var(--ph-dragon-pivot-y);
+
+  animation-name: ph-dragon-undulate;
+  animation-duration: calc(var(--ph-period) * 0.82);
+  animation-delay: var(--ph-phase);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+[data-theme="jackpot"] .ph-dragon__head {
+  transform-box: view-box;
+
+  transform-origin:
+    var(--ph-dragon-pivot-x)
+    var(--ph-dragon-pivot-y);
+
+  animation-name: ph-dragon-nod;
+  animation-duration: calc(var(--ph-period) * 0.63);
+  animation-delay: var(--ph-phase);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+[data-theme="jackpot"] .ph-dragon__whisker {
+  transform-box: fill-box;
+  transform-origin: 0% 60%;
+
+  animation-name: ph-dragon-whisker;
+  animation-duration: 2.6s;
+  animation-delay: var(--ph-phase);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* ------------------------------------------------------------
+   Lucky cat
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .ph-cat-composite {
+  transform-box: view-box;
+  transform-origin: 668px 455px;
+}
+
+[data-theme="jackpot"] .ph-cat-arm {
+  transform-box: view-box;
+  transform-origin: 711px 466px;
+
+  animation: ph-cat-wave 1.7s ease-in-out -0.5s infinite;
+}
+
+/* ------------------------------------------------------------
+   Atmospheric movement
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .ph-sunburst {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation: ph-sun-turn 85s linear infinite;
+}
+
+[data-theme="jackpot"] .ph-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation:
+    ph-halo-breathe
+    4.8s
+    ease-in-out
+    infinite;
+}
+
+[data-theme="jackpot"] .ph-cloud-bank {
+  opacity: 0.96;
+}
+
+[data-theme="jackpot"] .ph-cloud {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation-name: ph-cloud-drift;
+  animation-duration: var(--ph-period, 20s);
+  animation-delay: var(--ph-phase, 0s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+[data-theme="jackpot"] .ph-firework {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation-name: ph-firework-bloom;
+  animation-duration: var(--ph-period, 4s);
+  animation-delay: var(--ph-phase, 0s);
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+[data-theme="jackpot"] .ph-star {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation-name: ph-star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+[data-theme="jackpot"] .ph-falling {
+  animation-name: ph-fall;
+  animation-duration: var(--ph-period, 9s);
+  animation-delay: var(--ph-phase, 0s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+[data-theme="jackpot"] .ph-tumbling {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  animation-name: ph-tumble;
+  animation-duration: calc(var(--ph-period, 9s) * 0.42);
+  animation-delay: var(--ph-phase, 0s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* ============================================================
+   CONTINUOUS KEYFRAMES
+   ============================================================ */
+
+/*
+ * A closed elliptical path with independent horizontal and
+ * vertical phases. No stationary intervals.
+ */
+
+@keyframes ph-float {
+  0% {
+    transform:
+      translate(0, 0)
+      rotate(0deg);
+  }
+
+  25% {
+    transform:
+      translate(
+        var(--ph-sway),
+        calc(var(--ph-lift) * -0.64)
+      )
+      rotate(var(--ph-rotate));
+  }
+
+  50% {
+    transform:
+      translate(
+        0,
+        calc(var(--ph-lift) * -1)
+      )
+      rotate(0deg);
+  }
+
+  75% {
+    transform:
+      translate(
+        calc(var(--ph-sway) * -1),
+        calc(var(--ph-lift) * -0.36)
+      )
+      rotate(calc(var(--ph-rotate) * -1));
+  }
+
+  100% {
+    transform:
+      translate(0, 0)
+      rotate(0deg);
+  }
+}
+
+/* A more expansive, cheerful movement for Budai. */
+
+@keyframes ph-joyful-float {
+  0% {
+    transform:
+      translate(0, 0)
+      rotate(-0.6deg)
+      scale(1);
+  }
+
+  24% {
+    transform:
+      translate(
+        var(--ph-sway),
+        calc(var(--ph-lift) * -0.65)
+      )
+      rotate(0.8deg)
+      scale(1.012, 1.019);
+  }
+
+  48% {
+    transform:
+      translate(
+        0,
+        calc(var(--ph-lift) * -1)
+      )
+      rotate(0deg)
+      scale(1.018);
+  }
+
+  72% {
+    transform:
+      translate(
+        calc(var(--ph-sway) * -1),
+        calc(var(--ph-lift) * -0.5)
+      )
+      rotate(-1.1deg)
+      scale(1.009, 1.014);
+  }
+
+  100% {
+    transform:
+      translate(0, 0)
+      rotate(-0.6deg)
+      scale(1);
+  }
+}
+
+/* Gold title gently rises and settles. */
+
+@keyframes ph-title-float {
+  0%,
+  100% {
+    transform:
+      translateY(0)
+      scale(1);
+  }
+
+  50% {
+    transform:
+      translateY(-4px)
+      scale(1.012);
+  }
+}
+
+/* The lion dancers have a second smaller bounce in each cycle. */
+
+@keyframes ph-lion-dance {
+  0% {
+    transform:
+      translate(0, 0)
+      rotate(-1.8deg)
+      scale(1, 1);
+  }
+
+  23% {
+    transform:
+      translate(
+        var(--ph-sway),
+        calc(var(--ph-lift) * -1)
+      )
+      rotate(2.4deg)
+      scale(1.018, 1.03);
+  }
+
+  49% {
+    transform:
+      translate(0, -2px)
+      rotate(0deg)
+      scale(1.01, 0.99);
+  }
+
+  73% {
+    transform:
+      translate(
+        calc(var(--ph-sway) * -1),
+        calc(var(--ph-lift) * -0.72)
+      )
+      rotate(-2.3deg)
+      scale(1.012, 1.024);
+  }
+
+  100% {
+    transform:
+      translate(0, 0)
+      rotate(-1.8deg)
+      scale(1, 1);
+  }
+}
+
+@keyframes ph-toad-hop {
+  0%,
+  100% {
+    transform:
+      translateY(0)
+      rotate(-0.8deg)
+      scale(1.01, 0.99);
+  }
+
+  27% {
+    transform:
+      translate(2px, -4px)
+      rotate(1deg)
+      scale(1, 1.03);
+  }
+
+  52% {
+    transform:
+      translate(0, -7px)
+      rotate(0deg)
+      scale(1.012);
+  }
+
+  76% {
+    transform:
+      translate(-2px, -4px)
+      rotate(-1deg)
+      scale(1.01, 1.02);
+  }
+}
+
+@keyframes ph-bamboo-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+
+  50% {
+    transform: rotate(2.1deg);
+  }
+}
+
+/* ------------------------------------------------------------
+   Dragon motion
+   ------------------------------------------------------------ */
+
+@keyframes ph-dragon-undulate {
+  0%,
+  100% {
+    transform:
+      skewX(-1deg)
+      scale(1, 1);
+  }
+
+  25% {
+    transform:
+      skewX(1.9deg)
+      scale(1.024, 0.986);
+  }
+
+  50% {
+    transform:
+      skewX(0.4deg)
+      scale(0.993, 1.035);
+  }
+
+  75% {
+    transform:
+      skewX(-2deg)
+      scale(1.018, 1.012);
+  }
+}
+
+@keyframes ph-dragon-nod {
+  0%,
+  100% {
+    transform:
+      translateY(0)
+      rotate(0deg);
+  }
+
+  33% {
+    transform:
+      translateY(-1.8px)
+      rotate(
+        calc(
+          var(--ph-dragon-direction, 1) * -1.6deg
+        )
+      );
+  }
+
+  68% {
+    transform:
+      translateY(1px)
+      rotate(
+        calc(
+          var(--ph-dragon-direction, 1) * 1.2deg
+        )
+      );
+  }
+}
+
+@keyframes ph-dragon-whisker {
+  0%,
+  100% {
+    transform:
+      rotate(-5deg)
+      scaleX(0.96);
+  }
+
+  50% {
+    transform:
+      rotate(6deg)
+      scaleX(1.07);
+  }
+}
+
+@keyframes ph-cat-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(-8deg);
+  }
+
+  50% {
+    transform: rotate(3deg);
+  }
+
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+
+/* ------------------------------------------------------------
+   Living sky
+   ------------------------------------------------------------ */
+
+@keyframes ph-sun-turn {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ph-halo-breathe {
+  0%,
+  100% {
+    opacity: 0.79;
+    transform: scale(0.97);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.065);
+  }
+}
+
+@keyframes ph-cloud-drift {
+  0%,
+  100% {
+    transform:
+      translate(
+        calc(var(--ph-sway) * -1),
+        0
+      );
+  }
+
+  25% {
+    transform:
+      translate(
+        0,
+        calc(var(--ph-lift) * -1)
+      );
+  }
+
+  50% {
+    transform:
+      translate(var(--ph-sway), 0);
+  }
+
+  75% {
+    transform:
+      translate(
+        0,
+        var(--ph-lift)
+      );
+  }
+}
+
+@keyframes ph-firework-bloom {
+  0% {
+    transform:
+      scale(0.16)
+      rotate(-8deg);
+
+    opacity: 0.04;
+  }
+
+  18% {
+    transform:
+      scale(0.52)
+      rotate(-4deg);
+
+    opacity: 0.8;
+  }
+
+  44% {
+    transform:
+      scale(0.96)
+      rotate(2deg);
+
+    opacity: 0.97;
+  }
+
+  72% {
+    transform:
+      scale(1.16)
+      rotate(5deg);
+
+    opacity: 0.53;
+  }
+
+  100% {
+    transform:
+      scale(1.32)
+      rotate(8deg);
+
+    opacity: 0;
+  }
+}
+
+@keyframes ph-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.38;
+
+    transform:
+      scale(0.72)
+      rotate(-7deg);
+  }
+
+  50% {
+    opacity: 1;
+
+    transform:
+      scale(1.18)
+      rotate(7deg);
+  }
+}
+
+/*
+ * Falling particles travel beyond both scene boundaries.
+ * A half-sine-like lateral drift avoids straight conveyor belts.
+ */
+
+@keyframes ph-fall {
+  0% {
+    transform: translate(0, -48px);
+    opacity: 0;
+  }
+
+  9% {
+    opacity: 0.9;
+  }
+
+  25% {
+    transform:
+      translate(
+        var(--ph-drift),
+        119px
+      );
+  }
+
+  50% {
+    transform:
+      translate(0, 310px);
+  }
+
+  75% {
+    transform:
+      translate(
+        calc(var(--ph-drift) * -1),
+        511px
+      );
+  }
+
+  90% {
+    opacity: 0.86;
+  }
+
+  100% {
+    transform: translate(0, 790px);
+    opacity: 0;
+  }
+}
+
+@keyframes ph-tumble {
+  0% {
+    transform:
+      rotate(0deg)
+      scaleX(1);
+  }
+
+  25% {
+    transform:
+      rotate(calc(var(--ph-spin) * 0.25))
+      scaleX(0.38);
+  }
+
+  50% {
+    transform:
+      rotate(calc(var(--ph-spin) * 0.5))
+      scaleX(1);
+  }
+
+  75% {
+    transform:
+      rotate(calc(var(--ph-spin) * 0.75))
+      scaleX(0.43);
+  }
+
+  100% {
+    transform:
+      rotate(var(--ph-spin))
+      scaleX(1);
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="jackpot"] .jp-pantheon *,
+  [data-theme="jackpot"] .jp-pantheon *::before,
+  [data-theme="jackpot"] .jp-pantheon *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-theme="jackpot"] .ph-float,
+  [data-theme="jackpot"] .ph-cat-composite,
+  [data-theme="jackpot"] .ph-cat-arm,
+  [data-theme="jackpot"] .ph-dragon__body,
+  [data-theme="jackpot"] .ph-dragon__head,
+  [data-theme="jackpot"] .ph-dragon__whisker,
+  [data-theme="jackpot"] .ph-cloud,
+  [data-theme="jackpot"] .ph-sunburst,
+  [data-theme="jackpot"] .ph-halo {
+    transform: none;
+  }
+
+  [data-theme="jackpot"] .ph-firework {
+    transform: scale(0.92);
+    opacity: 0.82;
+  }
+
+  [data-theme="jackpot"] .ph-star {
+    opacity: 0.78;
+  }
+
+  /*
+   * Hide falling particles rather than leaving all particles
+   * stacked at their zero-coordinate starting position.
+   */
+
+  [data-theme="jackpot"] .ph-gifts {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-theme="jackpot"] .jp-stage {
+    display: flex;
+    flex-direction: column;
+
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  [data-theme="jackpot"] .jp-stage__hero,
+  [data-theme="jackpot"] .jp-stage__marquee,
+  [data-theme="jackpot"] .jp-pantheon {
+    display: none;
+  }
+
+  [data-theme="jackpot"] .jp-dock {
+    flex: 1 1 auto;
+  }
+
+  [data-theme="jackpot"] .jp-dock,
+  [data-theme="jackpot"] .jp-dock__header,
+  [data-theme="jackpot"] .jp-dock__sidebar,
+  [data-theme="jackpot"] .jp-dock__main,
+  [data-theme="jackpot"] .jp-dock__thread,
+  [data-theme="jackpot"] .jp-dock__composer,
+  [data-theme="jackpot"] .jp-dock .jp-reading-surface,
+  [data-theme="jackpot"] .jp-dock .jp-tool-surface,
+  [data-theme="jackpot"] .jp-dock .jp-card-surface,
+  [data-theme="jackpot"] .jp-dock .jp-code-surface,
+  [data-theme="jackpot"] .jp-dock .jp-composer-surface,
+  [data-theme="jackpot"] .jp-dock pre {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  [data-theme="jackpot"] .jp-dock .jp-diff-inserted {
+    background: Canvas;
+    color: CanvasText;
+    border-inline-start: 3px solid CanvasText;
+  }
+
+  [data-theme="jackpot"] .jp-dock .jp-diff-deleted {
+    background: Canvas;
+    color: CanvasText;
+    border-inline-start: 3px dashed CanvasText;
+  }
+}
+
+html:not([data-theme="jackpot"]) .jp-pantheon {
+  display: none;
+}
+
+
+/* ------------------------------------------------------------
+   Host adaptation — the aui thread owns its viewport scroll,
+   so the dock thread container must not scroll a second time.
+   ------------------------------------------------------------ */
+
+[data-theme="jackpot"] .jp-dock__thread {
+  overflow: hidden;
+}
+
 

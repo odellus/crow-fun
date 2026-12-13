@@ -7,4 +7,6 @@ export { SlotCounter, JackpotContextGauge } from "./slot-counter";
 export type { SlotCounterProps, JackpotContextGaugeProps } from "./slot-counter";
 export { VelvetBackdrop } from "./velvet-backdrop";
 export { ScreenBuddha } from "./screen-buddha";
+export { Pantheon } from "./pantheon";
+export type { PantheonProps } from "./pantheon";
 export type { ScreenBuddhaProps } from "./screen-buddha";

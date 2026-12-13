@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Settings2Icon } from "lucide-react";
 import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
 import { useAuiState } from "@assistant-ui/react";
-import { DragonDivider, JackpotTurnCelebration, ScreenBuddha, VelvetBackdrop, WingedBanner } from "@/components/jackpot";
+import { JackpotTurnCelebration, Pantheon, WingedBanner } from "@/components/jackpot";
 import { useThemeName } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { ChatSession, ChatThread } from "@/components/chat-session";
@@ -158,54 +158,84 @@ function App() {
     );
   }
 
-  const body = (
-    <>
-      <ChatSession
-        key={sessionKey}
-        url={endpoint}
-        cwd={settings.cwd}
-        mcpServers={mcp.servers}
-        protocol={settings.protocol === "auto" ? "auto" : (Number(settings.protocol) as 1 | 2)}
-      >
-        {(sessionError) => (
-          <div className="flex h-full min-h-0 min-w-0 flex-1">
-            <ThreadSidebar />
-            <div className={cn("relative flex h-full min-h-0 min-w-0 flex-1 flex-col", jackpot && "jp-buddha-main")}>
+  const session = (
+    <ChatSession
+      key={sessionKey}
+      url={endpoint}
+      cwd={settings.cwd}
+      mcpServers={mcp.servers}
+      protocol={settings.protocol === "auto" ? "auto" : (Number(settings.protocol) as 1 | 2)}
+    >
+      {(sessionError) =>
+        jackpot ? (
+          <>
+            <div className="jp-dock__header jp-chrome">
               <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
-              {jackpot && <DragonDivider className="shrink-0 py-1" />}
+            </div>
+            <div className="jp-dock__workspace">
+              <div className="jp-dock__sidebar jp-sidebar-frame">
+                <ThreadSidebar />
+              </div>
+              <main aria-label="Crow chat" data-host="web" className="jp-dock__main">
+                {(error ?? sessionError) && (
+                  <p role="alert" className="text-destructive border-b px-3 py-1.5 text-xs" data-testid="session-error">
+                    {error ?? sessionError}
+                  </p>
+                )}
+                <div className="jp-dock__thread jp-reading-surface">
+                  <ChatThread composerStatus={ComposerStatus} />
+                </div>
+                <JackpotRail />
+              </main>
+            </div>
+          </>
+        ) : (
+          <div className="flex h-full min-h-0">
+            <ThreadSidebar />
+            <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+              <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
               {(error ?? sessionError) && (
                 <p role="alert" className="text-destructive border-b px-3 py-1.5 text-xs" data-testid="session-error">
                   {error ?? sessionError}
                 </p>
               )}
-              <main aria-label="Crow chat" data-host="web" className={cn("crow-chat-layout flex h-full min-h-0 min-w-0 flex-col", jackpot && "jp-reading-surface")}>
+              <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full min-h-0 min-w-0 flex-col">
                 <div className="min-h-0 flex-1">
                   <ChatThread composerStatus={ComposerStatus} />
                 </div>
               </main>
-              {jackpot && <JackpotRail />}
             </div>
           </div>
-        )}
-      </ChatSession>
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        settings={settings}
-        warnings={warnings}
-        onSave={save}
-      />
-    </>
+        )
+      }
+    </ChatSession>
   );
+  const settingsDialog = (
+    <SettingsDialog
+      open={settingsOpen}
+      onOpenChange={setSettingsOpen}
+      settings={settings}
+      warnings={warnings}
+      onSave={save}
+    />
+  );
+  // Jackpot is a celestial stage: the living pantheon owns the top of the
+  // screen and the chat is a console docked beneath it. Other themes keep the
+  // plain full-height application layout.
   return jackpot ? (
-    <VelvetBackdrop className="h-full">
-      <div className="jp-buddha-shell">
-        <ScreenBuddha />
-        <div className="jp-buddha-layout">{body}</div>
+    <div className="jp-stage">
+      <div className="jp-stage__hero">
+        <Pantheon />
       </div>
-    </VelvetBackdrop>
+      <div className="jp-stage__marquee" aria-hidden="true" />
+      <div className="jp-dock">{session}</div>
+      {settingsDialog}
+    </div>
   ) : (
-    <div className="h-full">{body}</div>
+    <div className="h-full">
+      {session}
+      {settingsDialog}
+    </div>
   );
 }
 
