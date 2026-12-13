@@ -1,4 +1,4 @@
-import { CheckIcon, MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
+import { CheckIcon, MonitorIcon, MoonIcon, PaletteIcon, SparklesIcon, SunIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ const ICONS: Record<Theme, typeof SunIcon> = {
   light: SunIcon,
   dark: MoonIcon,
   macchiato: PaletteIcon,
+  jackpot: SparklesIcon,
 };
 
 /**

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export const THEMES = ["system", "light", "dark", "macchiato"] as const;
+export const THEMES = ["system", "light", "dark", "macchiato", "jackpot"] as const;
 export type Theme = (typeof THEMES)[number];
 export type Resolved = Exclude<Theme, "system">;
 /** What a component that only knows light from dark can consume: every dark
@@ -28,6 +28,23 @@ export function useColorScheme(): ColorScheme {
     return () => observer.disconnect();
   }, []);
   return scheme;
+}
+
+/** The resolved theme name, read off <html> where useTheme publishes it —
+ *  for chrome that only exists in one theme (the jackpot decorations). */
+export function useThemeName(): Resolved {
+  const [name, setName] = useState<Resolved>(() =>
+    (document.documentElement.dataset.theme as Resolved) || "light",
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setName((root.dataset.theme as Resolved) || "light");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return name;
 }
 
 /** One attribute on <html> picks the token set in src/themes/*.css; the

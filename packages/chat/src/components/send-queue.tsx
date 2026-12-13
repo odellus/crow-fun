@@ -15,6 +15,8 @@ import {
   type QueueItemState,
 } from "@assistant-ui/react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
+import { ManekiNeko } from "@/components/jackpot";
+import { useThemeName } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { CheckIcon, Trash2Icon, ZapIcon } from "lucide-react";
 
@@ -599,7 +601,17 @@ export function SendNowButton() {
 export function WorkingIndicator({ className }: { className?: string }) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const queued = useAuiState((s) => s.composer.queue.length);
+  const jackpot = useThemeName() === "jackpot";
   if (!isRunning) return null;
+
+  if (jackpot) {
+    return (
+      <span data-testid="working-indicator" role="status" className={cn("jp-working", className)}>
+        <ManekiNeko />
+        <span>working{queued > 0 ? ` · ${queued} queued` : ""}</span>
+      </span>
+    );
+  }
 
   return (
     <span

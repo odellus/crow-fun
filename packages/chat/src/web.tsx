@@ -2,6 +2,10 @@ import { StrictMode, useCallback, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Settings2Icon } from "lucide-react";
 import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
+import { useAuiState } from "@assistant-ui/react";
+import { DragonDivider, JackpotTurnCelebration, VelvetBackdrop, WingedBanner } from "@/components/jackpot";
+import { useThemeName } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { ChatSession, ChatThread } from "@/components/chat-session";
 import { ContextGauge } from "@/components/context-meter";
 import { ModelSelector } from "@/components/model-selector";
@@ -76,17 +80,24 @@ const DOT: Record<string, string> = {
 function Chrome({ endpoint, onOpenSettings }: { endpoint: string; onOpenSettings(): void }) {
   const state = useAcpConnectionState();
   const title = useAcpSessionTitle();
+  const jackpot = useThemeName() === "jackpot";
   return (
-    <header className="flex items-center gap-2 border-b px-3 py-1.5" data-testid="chrome">
+    <header className={cn("flex items-center gap-2 border-b px-3 py-1.5", jackpot && "jp-chrome")} data-testid="chrome">
       <span
         aria-hidden
         data-testid="connection-dot"
         data-state={state}
         className={`size-2 shrink-0 rounded-full ${DOT[state] ?? DOT.disconnected}`}
       />
-      <span className="text-muted-foreground truncate font-mono text-xs" data-testid="endpoint" title={endpoint}>
-        {title || endpoint}
-      </span>
+      {jackpot ? (
+        <WingedBanner className="min-w-0 flex-1">
+          <span data-testid="endpoint" title={endpoint}>{title || endpoint}</span>
+        </WingedBanner>
+      ) : (
+        <span className="text-muted-foreground truncate font-mono text-xs" data-testid="endpoint" title={endpoint}>
+          {title || endpoint}
+        </span>
+      )}
       <span className="text-muted-foreground shrink-0 text-[11px]" data-testid="connection-state">
         {state}
       </span>
@@ -108,9 +119,21 @@ function Chrome({ endpoint, onOpenSettings }: { endpoint: string; onOpenSettings
   );
 }
 
+/** The confetti rail, clipped above the composer so pieces never drift over
+ *  the conversation. Lives inside ChatSession because the run state does. */
+function JackpotRail() {
+  const running = useAuiState((s) => s.thread.isRunning);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10">
+      <JackpotTurnCelebration isRunning={running} />
+    </div>
+  );
+}
+
 function App() {
   const [resolved, setResolved] = useState<ResolvedSettings>(initial);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const jackpot = useThemeName() === "jackpot";
   const { settings, warnings, error } = resolved;
   const mcp = useMemo(() => parseMcpConfig(settings.mcpConfig), [settings.mcpConfig]);
   const endpoint = endpointOf(settings, pageOrigin);
@@ -135,8 +158,8 @@ function App() {
     );
   }
 
-  return (
-    <div className="h-full">
+  const body = (
+    <>
       <ChatSession
         key={sessionKey}
         url={endpoint}
@@ -147,18 +170,20 @@ function App() {
         {(sessionError) => (
           <div className="flex h-full min-h-0">
             <ThreadSidebar />
-            <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+            <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
               <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
+              {jackpot && <DragonDivider className="shrink-0 py-1" />}
               {(error ?? sessionError) && (
                 <p role="alert" className="text-destructive border-b px-3 py-1.5 text-xs" data-testid="session-error">
                   {error ?? sessionError}
                 </p>
               )}
-              <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full min-h-0 min-w-0 flex-col">
+              <main aria-label="Crow chat" data-host="web" className={cn("crow-chat-layout flex h-full min-h-0 min-w-0 flex-col", jackpot && "jp-reading-surface")}>
                 <div className="min-h-0 flex-1">
                   <ChatThread composerStatus={ComposerStatus} />
                 </div>
               </main>
+              {jackpot && <JackpotRail />}
             </div>
           </div>
         )}
@@ -170,7 +195,12 @@ function App() {
         warnings={warnings}
         onSave={save}
       />
-    </div>
+    </>
+  );
+  return jackpot ? (
+    <VelvetBackdrop className="h-full">{body}</VelvetBackdrop>
+  ) : (
+    <div className="h-full">{body}</div>
   );
 }
 

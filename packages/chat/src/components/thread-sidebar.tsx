@@ -51,7 +51,7 @@ export function ThreadSidebar({ className }: { className?: string }) {
       data-testid="thread-sidebar"
       aria-label="Sessions"
       className={cn(
-        "bg-sidebar text-sidebar-foreground border-sidebar-border flex w-60 shrink-0 flex-col border-r",
+        "bg-sidebar text-sidebar-foreground border-sidebar-border jp-sidebar-frame flex w-60 shrink-0 flex-col border-r",
         className,
       )}
     >

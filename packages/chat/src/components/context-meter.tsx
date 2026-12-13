@@ -1,4 +1,6 @@
 import { useAcpUsage } from "@assistant-ui/acp";
+import { JackpotContextGauge } from "@/components/jackpot";
+import { useThemeName } from "@/lib/theme";
 import {
   Tooltip,
   TooltipContent,
@@ -80,7 +82,16 @@ const RING = 2 * Math.PI * 8;
  */
 export function ContextGauge({ className }: { className?: string }) {
   const usage = useUsage();
+  const raw = useAcpUsage();
+  const jackpot = useThemeName() === "jackpot";
   if (!usage) return null;
+  if (jackpot && raw) {
+    return (
+      <span data-testid="context-meter" data-pct={usage.pct} className={cn("shrink-0", className)}>
+        <JackpotContextGauge usedTokens={raw.used} maxTokens={raw.size} />
+      </span>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
