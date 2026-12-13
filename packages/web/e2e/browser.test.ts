@@ -223,6 +223,103 @@ describe("the built page, as an ACP client", () => {
     }
   }, TIMEOUT);
 
+  test("jackpot frames the live composer and animates the poster unless motion is reduced", async () => {
+    const chooseTheme = async (name: string) => {
+      await page.getByTestId("theme-toggle").click();
+      await page.getByTestId("theme-option").filter({ hasText: name }).click();
+      await until(themeOf, name);
+    };
+    await chooseTheme("jackpot");
+    await page.getByTestId("new-thread").click();
+    await page.locator(".jp-cabinet .jp-welcome").waitFor();
+    expect(await page.locator(".jp-cabinet").getByRole("textbox", { name: "Message input" }).isVisible()).toBe(true);
+    const art = page.locator(".jp-pantheon");
+    await art.locator("img").evaluateAll((images) => Promise.all(images.map((img) => (img as HTMLImageElement).decode())));
+    expect(await art.locator(".jp-fountain .jp-frog").count()).toBe(2);
+    expect(await art.locator(".jp-saint").count()).toBe(4);
+    const moving = art.locator(".jp-saint, .jp-sage-blue, .jp-sage-gold, .jp-crown, .jp-dragon, .jp-plume, .jp-beast, .jp-mane, .jp-tail, .jp-stride, .jp-paw, .jp-frog, .jp-stream i:first-child");
+    const transforms = () => moving.evaluateAll((nodes) => nodes.map((el) => getComputedStyle(el).transform));
+    const before = await transforms();
+    expect(before.length).toBe(20);
+    await waitFor(transforms, (now) => now.every((t, i) => t !== before[i] && t !== "none"), "each poster layer to move");
+
+    await page.locator(".jp-spin").click();
+    expect(await composer().evaluate((el) => el === document.activeElement)).toBe(true);
+    await composer().fill("spin the draft");
+    await page.getByRole("button", { name: "Auto-spin" }).click();
+    const reel = page.locator(".jp-deck .jp-slot__strip").first();
+    await until(() => reel.evaluate((el) => getComputedStyle(el).animationIterationCount), "infinite");
+    await page.getByRole("button", { name: /Claim big win/i }).click();
+    await page.locator(".jp-payout .jp-confetti").waitFor();
+    await page.getByRole("button", { name: "Expand chat" }).click();
+    expect(await art.isVisible()).toBe(false);
+    await page.getByRole("button", { name: "Restore poster" }).click();
+    expect(await composer().inputValue()).toBe("spin the draft");
+    expect(agent.snapshot().at(-1)!.turns).toBe(0);
+
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 320, height: 660 }]) {
+      await page.setViewportSize(viewport);
+      await composer().fill("A multiline draft\n".repeat(9));
+      const surface = page.locator(".jp-reading-surface");
+      expect(await surface.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const bubble = el.querySelector(".jp-welcome p")!.getBoundingClientRect();
+        const shell = el.querySelector('[data-slot="aui_composer-shell"]')!.getBoundingClientRect();
+        return bubble.height > 0 && bubble.top >= bounds.top && bubble.bottom <= shell.top && shell.bottom <= bounds.bottom;
+      })).toBe(true);
+      await composer().fill("spin the draft");
+    }
+    const fits = () => page.locator(".jp-cabinet").evaluate((cabinet) => {
+      const bounds = cabinet.getBoundingClientRect();
+      return Array.from(cabinet.querySelectorAll(".jp-welcome, textarea, .jp-spin, .jp-auto")).every((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
+      });
+    });
+    expect(await fits()).toBe(true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await art.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await page.locator(".jp-spin").click();
+    await replyTo("spin the draft").waitFor();
+    expect(await fits()).toBe(true);
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(await art.isVisible()).toBe(false);
+    expect(await composer().isVisible()).toBe(true);
+    await page.emulateMedia({ forcedColors: "none", reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId("new-thread").click();
+    await page.locator(".jp-welcome").waitFor();
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await rowTitled("spin the draft").click();
+    await replyTo("spin the draft").waitFor();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await chooseTheme("dark");
+    expect(await page.locator(".jp-stage").count()).toBe(0);
+  }, TIMEOUT);
+
+  test("the jackpot lever queues behind a running turn instead of steering or duplicating it", async () => {
+    const slow = startStubAgent({ port: 0, delay: 180, chunk: 10, quiet: true });
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await p.addInitScript(() => localStorage.setItem("crow-chat.theme", "jackpot"));
+      await p.goto(`${site.url}?url=${encodeURIComponent(slow.url)}`);
+      const input = p.getByRole("textbox", { name: "Message input" });
+      await input.fill("first turn through Send");
+      await p.getByRole("button", { name: "Send message" }).click();
+      await p.getByTestId("working-indicator").waitFor();
+      await input.fill("second turn through lever");
+      await p.getByRole("button", { name: /Pull lever/i }).click();
+      await p.getByTestId("queue-row").waitFor();
+      expect(slow.snapshot().at(-1)!.turns).toBe(1);
+      await p.getByText("You said: second turn through lever", { exact: true }).waitFor();
+      await until(() => slow.snapshot().at(-1)!.turns, 4, "exactly two completed turns");
+      expect(await p.getByTestId("queue-row").count()).toBe(0);
+    } finally {
+      await p.close();
+      slow.stop();
+    }
+  }, TIMEOUT);
+
   test("the page ran without a console error", () => {
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

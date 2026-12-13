@@ -1,4 +1,3 @@
-import * as React from "react";
 import { jpClass, type JackpotStyle } from "./shared";
 import { MarqueeFrame } from "./marquee-frame";
 

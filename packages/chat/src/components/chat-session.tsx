@@ -14,14 +14,18 @@ const THREAD_COMPONENTS = {
   ReasoningGroup: CollapseAwareReasoningGroup,
 } satisfies ThreadComponents;
 
-export function ChatThread({ composerStatus, autoFocus = true }: { composerStatus?: ComponentType | undefined; autoFocus?: boolean }) {
+export function ChatThread({ composerStatus, welcome, autoFocus = true }: {
+  composerStatus?: ComponentType;
+  welcome?: ComponentType;
+  autoFocus?: boolean;
+}) {
   const connection = useAcpConnectionState();
   // Compaction rides the thread as a named `data` part, which assistant-ui only
   // draws once a renderer is registered for that name.
   useAssistantDataUI(COMPACTION_DATA_UI);
   const components = useMemo<ThreadComponents>(
-    () => (composerStatus ? { ...THREAD_COMPONENTS, ComposerStatus: composerStatus } : THREAD_COMPONENTS),
-    [composerStatus],
+    () => ({ ...THREAD_COMPONENTS, ComposerStatus: composerStatus, Welcome: welcome }),
+    [composerStatus, welcome],
   );
   // Connected without a session is a legitimate state (hosts may mint
   // lazily), so the composer must be usable before any sessionId exists.

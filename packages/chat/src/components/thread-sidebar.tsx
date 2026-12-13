@@ -30,7 +30,7 @@ function relativeTime(iso?: string): string | undefined {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function ThreadSidebar({ className }: { className?: string }) {
+export function ThreadSidebar({ className, onSelect }: { className?: string; onSelect?: () => void }) {
   const aui = useAui();
   const items = useAuiState((s) => s.threads.threadItems);
   const ids = useAuiState((s) => s.threads.threadIds);
@@ -65,7 +65,10 @@ export function ThreadSidebar({ className }: { className?: string }) {
             aria-label="New session"
             title="New session"
             className="size-7 p-0"
-            onClick={() => aui.threads.switchToNewThread()}
+            onClick={() => {
+              aui.threads.switchToNewThread();
+              onSelect?.();
+            }}
           >
             <PlusIcon aria-hidden className="size-4" />
           </Button>
@@ -101,7 +104,10 @@ export function ThreadSidebar({ className }: { className?: string }) {
                 data-active={active ? "true" : undefined}
                 data-running={thread.isRunning ? "true" : undefined}
                 aria-current={active ? "true" : undefined}
-                onClick={() => aui.threads.switchToThread(thread.id)}
+                onClick={() => {
+                  aui.threads.switchToThread(thread.id);
+                  onSelect?.();
+                }}
                 className={cn(
                   "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs",
                   active && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",

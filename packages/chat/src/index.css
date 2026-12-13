@@ -7,6 +7,8 @@
 @import "./themes/dark.css";
 @import "./themes/macchiato.css";
 @import "./themes/jackpot.css";
+@import "./themes/pantheon.css";
+@import "./themes/machine.css";
 
 @custom-variant dark (&:is(.dark *));
 

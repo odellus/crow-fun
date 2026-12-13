@@ -17,7 +17,7 @@ const JP_CONFETTI_COLORS = [
 
 const JP_CONFETTI_PIECES = Array.from(
   { length: 24 },
-  (_, index) => {
+  (_, index): { id: number; circular: boolean; style: JackpotStyle } => {
     const direction = index % 2 === 0 ? -1 : 1;
 
     const distance = 24 + ((index * 37) % 150);
@@ -58,7 +58,7 @@ const JP_CONFETTI_PIECES = Array.from(
         "--jp-confetti-height": `${heightPx}px`,
         "--jp-confetti-delay": `${delay}ms`,
         "--jp-confetti-duration": `${duration}ms`,
-      } satisfies JackpotStyle,
+      },
     };
   },
 );

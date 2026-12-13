@@ -1,0 +1,349 @@
+/* The scene shares the cabinet's three measurements, but never its scroll area. */
+[data-theme="jackpot"] .jp-pantheon {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at 50% 89%, #621452a8, transparent 60%),
+    linear-gradient(transparent 30%, #19073088 76%, #0c0620),
+    url("/jackpot/night.webp") center top / cover;
+
+  & img { position: absolute; max-width: none; }
+
+  .jp-heavens {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--jp-sky);
+    container-type: size;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: url("/jackpot/night.webp") center / cover;
+      mask-image: linear-gradient(black 75%, transparent 100%);
+    }
+  }
+
+  .jp-sparks { position: absolute; inset: 0; height: 220%; }
+  .jp-sparks i {
+    position: absolute;
+    width: clamp(8px, 3cqh, 23px);
+    aspect-ratio: 1;
+    background: #fff2ae;
+    clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 39%);
+    animation: jp-glint ease-in-out infinite;
+  }
+  .jp-sparks i:nth-child(3n) {
+    width: 6px;
+    height: 13px;
+    background: #f04e91;
+    clip-path: none;
+    animation-name: jp-flutter;
+  }
+  .jp-sparks i:nth-child(6n) { background: #4dded7; }
+  .jp-firework {
+    width: min(27vw, 54cqh);
+    mix-blend-mode: screen;
+    animation: jp-bloom 3.5s -1s ease-out infinite;
+  }
+  .jp-firework:nth-child(1) { top: 2%; left: 4%; }
+  .jp-firework:nth-child(2) { top: 1%; right: 4%; animation-delay: -2.1s; }
+  .jp-firework:nth-child(3) { top: 29%; left: 23%; animation-delay: -3s; filter: hue-rotate(280deg); }
+  .jp-firework:nth-child(4) { top: 28%; right: 23%; animation-delay: -.45s; filter: hue-rotate(165deg); }
+
+  .jp-sign {
+    width: min(94vw, 124cqh);
+    top: 2%;
+    left: 50%;
+    translate: -50%;
+    filter: drop-shadow(0 0 7px #ffb13275);
+    animation: jp-breathe 5.6s -3.1s ease-in-out infinite;
+  }
+  .jp-wisp, .jp-cloud {
+    width: min(29vw, 102cqh);
+    left: max(0px, 50% - 198cqh);
+    bottom: 26%;
+    height: 41%;
+    mask-image: linear-gradient(90deg, transparent, black 24%);
+    animation: jp-drift 7.2s -4s ease-in-out infinite alternate;
+  }
+  .jp-wisp { bottom: 53%; width: min(16vw, 64cqh); height: auto; animation-duration: 10s; }
+  .jp-wisp + .jp-wisp, .jp-cloud + .jp-cloud {
+    left: auto;
+    right: max(0px, 50% - 198cqh);
+    scale: -1 1;
+    animation-delay: -1.6s;
+    filter: hue-rotate(18deg);
+  }
+  .jp-sage-blue, .jp-sage-gold {
+    width: min(20vw, 45cqh);
+    bottom: 37%;
+    filter: drop-shadow(0 0 10px #42daff);
+    animation: jp-hover 4.4s -2.3s ease-in-out infinite;
+  }
+  .jp-sage-blue { left: max(9%, 50% - 149cqh); }
+  .jp-sage-gold {
+    right: max(9%, 50% - 149cqh);
+    animation-delay: -1.1s;
+    filter: drop-shadow(0 0 9px #ffbe55);
+  }
+  .jp-crown {
+    position: absolute;
+    width: min(34vw, 40cqh);
+    left: 50%;
+    top: 25%;
+    translate: -50%;
+    animation: jp-hover 5s -1.6s ease-in-out infinite;
+  }
+  .jp-crown .jp-lotus { position: relative; width: 100%; }
+  .jp-aureole { width: 56%; left: 17%; top: -.5%; animation: jp-aura 2.6s -1.4s ease-in-out infinite alternate; }
+  .jp-serpent {
+    position: absolute;
+    width: min(74vw, 160cqh);
+    aspect-ratio: 551 / 281;
+    max-height: 62%;
+    top: 37%;
+    left: 51%;
+    translate: -50%;
+    animation: jp-wind 5s -2.2s ease-in-out infinite;
+  }
+
+  .jp-serpent .jp-dragon {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 2px 4px #1b0227) drop-shadow(0 0 6px #f7832966);
+    transform-origin: 82% 60%;
+    animation: jp-undulate 3.7s ease-in-out infinite alternate;
+  }
+  .jp-plume {
+    width: 19.42%;
+    height: 27.4%;
+    left: 80.58%;
+    top: 40.21%;
+    transform-origin: 5% 70%;
+    animation: jp-flick 1.5s -.6s ease-in-out infinite alternate;
+  }
+
+  @container (aspect-ratio < 2) {
+    .jp-serpent { top: 44%; left: 57%; }
+    & .jp-choir { --choir-height: 32cqh; }
+    .jp-cloud { height: 36%; }
+    .jp-sage-blue, .jp-sage-gold { bottom: 42%; }
+    .jp-firework:nth-child(3), .jp-firework:nth-child(4) { top: 21%; }
+  }
+
+  .jp-choir {
+    position: absolute;
+    inset: auto 0 -2.8%;
+    width: min(var(--jp-width), 207cqh);
+    height: min(23vw, var(--choir-height, 39cqh));
+    margin: auto;
+    display: flex;
+    align-items: end;
+    justify-content: space-around;
+  }
+  .jp-saint {
+    height: 100%;
+    position: relative;
+    transform-origin: 50% 90%;
+    animation: jp-hover 3.9s -1.2s ease-in-out infinite;
+  }
+  .jp-saint:nth-child(2) { animation-duration: 4.7s; animation-delay: -3.7s; }
+  .jp-saint:nth-child(3) { animation-duration: 3.6s; animation-delay: -2.6s; }
+  .jp-saint:nth-child(4) { animation-duration: 4.2s; animation-delay: -3s; }
+  .jp-saint img {
+    position: relative;
+    height: 100%;
+    width: auto;
+    filter: drop-shadow(0 0 3px #ffd777);
+  }
+  .jp-saint::before, .jp-saint::after {
+    content: "";
+    position: absolute;
+    width: min(13vw, 19cqh);
+    aspect-ratio: 1;
+    top: 19%;
+    left: 50%;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(#ffe788 0deg, transparent 2deg 10deg);
+    mask-image: radial-gradient(black 30%, transparent 70%);
+    animation: jp-radiate 23s linear infinite;
+    scale: 1.92;
+  }
+  .jp-saint::after {
+    z-index: -1;
+    background: radial-gradient(#fff9c1, #bd722b65 70%);
+    border: 2px solid #fff5ae;
+    box-shadow: 0 0 13px 3px #ffb226, inset 0 0 12px #ffaf27;
+    mask-image: none;
+    scale: 1;
+    animation: jp-aura 2.2s -1.6s ease-in-out infinite alternate;
+  }
+  .jp-saint:nth-child(4)::before, .jp-saint:nth-child(4)::after { left: 62%; }
+  .jp-saint:nth-child(2)::after { box-shadow: 0 0 16px #ffdf8f; }
+  .jp-saint:nth-child(3)::after { animation-delay: -.5s; }
+
+  /* Mirror the whole fountain, not the trajectory. The frog breathes
+     around its mouth (93%, 26%), the single point of emission. */
+  .jp-fountain {
+    position: absolute;
+    left: 0;
+    top: var(--jp-sky);
+    bottom: 0;
+    width: min(calc((100% - var(--jp-width)) / 2), 48vh);
+    --frog: min(82%, 18vh, 180px);
+    --mouth: 74%;
+    --arc: 9%;
+    --offset: 0%;
+    --landing: min(9vh, 6vw);
+    --rise: min(6.5vh, 6vw);
+  }
+  .jp-fountain[data-side="right"] { left: auto; right: 0; transform: scaleX(-1); }
+  .jp-curtain {
+    top: calc(var(--jp-sky) * -.41);
+    height: calc(100% + var(--jp-sky) * .3);
+    left: 0;
+    width: min(100%, 36vh);
+    mask-image: linear-gradient(transparent, black 13% 87%, transparent);
+    transform-origin: left top;
+    animation: jp-drift 6s -2s ease-in-out alternate infinite;
+  }
+  .jp-frog {
+    width: var(--frog);
+    left: var(--mouth);
+    top: calc(-1 * var(--rise));
+    translate: -93% -26%;
+    transform-origin: 93% 26%;
+    filter: drop-shadow(0 1px 3px #4f0719) drop-shadow(0 0 8px #ffb224aa);
+    animation: jp-croak 1.4s -.6s ease-in-out infinite alternate;
+  }
+  .jp-fountain[data-side="right"] .jp-frog { animation-delay: -1.25s; }
+  .jp-stream {
+    position: absolute;
+    inset: calc(-1 * var(--rise)) 0 var(--landing);
+  }
+  .jp-stream::before, .jp-stream::after {
+    content: "";
+    position: absolute;
+    width: 36%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(closest-side, #fff7ad, #ffac1688 32%, transparent);
+    left: var(--mouth);
+    animation: jp-glint .74s infinite ease-in-out;
+  }
+  .jp-stream::after {
+    top: 100%;
+    width: 84%;
+    left: 56%;
+    aspect-ratio: 2;
+    animation-duration: .98s;
+  }
+  .jp-stream i {
+    position: absolute;
+    inset: 0;
+    left: var(--mouth);
+    width: 100%;
+    transform-origin: 0 0;
+    animation: jp-pour 2s linear infinite;
+  }
+  .jp-stream i::before {
+    content: "";
+    display: block;
+    width: clamp(11px, 20%, 39px);
+    translate: -50% -50%;
+    aspect-ratio: 1;
+    background: url("/jackpot/coin.webp") center / contain no-repeat;
+    scale: var(--jp-size);
+    animation: jp-flip .83s linear infinite;
+    animation-delay: var(--jp-phase);
+  }
+  .jp-stream i:nth-child(3n)::before { animation-duration: .61s; filter: brightness(1.18); }
+  .jp-stacks { bottom: 0; left: 0; width: min(64%, 15vh); }
+  .jp-pool { bottom: -1%; left: 0; width: min(145%, 46vh); max-height: 20vh; animation: jp-breathe 2s -1.2s ease-in-out infinite; }
+
+  .jp-treasure {
+    position: absolute;
+    height: var(--jp-animals);
+    bottom: var(--jp-foot);
+    left: 50%;
+    translate: -50%;
+    display: flex;
+    align-items: end;
+    justify-content: space-around;
+    width: min(86%, 86vh);
+  }
+  .jp-fortune { height: 60%; right: 0; top: 0; animation: jp-hover 3s -1s ease-in-out infinite; }
+  .jp-beast {
+    position: relative;
+    height: 95%;
+    transform-origin: 50% 100%;
+    animation: jp-pounce 3.6s -2s ease-in-out infinite;
+  }
+  .jp-beast:nth-child(3) { height: 92%; animation-delay: -.4s; animation-duration: 2.7s; }
+  .jp-beast:nth-child(4) { animation-delay: -1.3s; animation-duration: 2.4s; }
+  .jp-beast :is(.jp-lion, .jp-tiger, .jp-cat) { position: relative; height: 100%; }
+  .jp-beast::before {
+    content: "";
+    position: absolute;
+    inset: 91% -10% -4%;
+    background: radial-gradient(ellipse, #130519 23%, #ef9b373b 53%, transparent 72%);
+  }
+  .jp-mane { width: 46.23%; left: 53.77%; top: 0; transform-origin: 37% 69%; animation: jp-nod 2.1s -1s ease-in-out infinite alternate; }
+  .jp-stride { width: 20.68%; left: 69.55%; top: 49.37%; transform-origin: 35% 17%; animation: jp-step 1.35s -.2s ease-in-out infinite alternate; }
+  .jp-tail { width: 21.8%; left: 0; top: 22%; transform-origin: 84% 12%; animation: jp-tail 1.2s -.4s ease-in-out infinite alternate; }
+  .jp-paw { width: 32%; left: 68%; top: 10.4%; transform-origin: 30% 92%; animation: jp-wave .72s -.2s ease-in-out infinite alternate; }
+}
+
+@keyframes jp-breathe {
+  0%, 100% { transform: translateY(-1%) scale(1); }
+  50% { transform: translateY(1%) scale(1.018); }
+}
+@keyframes jp-hover {
+  0%, 100% { transform: translate(0, -4%) rotate(-1.2deg); }
+  50% { transform: translate(1.5%, 3%) rotate(1.4deg) scale(1.02, .984); }
+}
+@keyframes jp-drift { from { transform: translateX(-4%) scale(1); } to { transform: translateX(1%) scale(1.1); } }
+@keyframes jp-glint { 0%, 100% { transform: scale(.35); opacity: .4; } 50% { transform: scale(1.25); opacity: 1; } }
+@keyframes jp-flutter { from { transform: translateY(-20vh) rotateX(0) rotate(0); } to { transform: translateY(25vh) rotateX(540deg) rotate(320deg); } }
+@keyframes jp-bloom {
+  0% { opacity: 0; transform: scale(.03); }
+  12% { opacity: 1; }
+  48% { opacity: .9; }
+  94%, 100% { opacity: 0; transform: translateY(12%) scale(1.18); }
+}
+@keyframes jp-wind {
+  0%, 100% { transform: translate(-1.8%, -2%) rotate(-1deg); }
+  50% { transform: translate(1.5%, 2%) rotate(1deg) skewX(-3deg); }
+}
+@keyframes jp-undulate { from { transform: skewY(-1.5deg); } to { transform: skewY(1deg); } }
+@keyframes jp-flick { from { transform: rotate(-10deg); } to { transform: rotate(8deg); } }
+@keyframes jp-radiate { to { transform: rotate(1turn); } }
+@keyframes jp-aura { from { opacity: .7; } to { opacity: 1; filter: drop-shadow(0 0 8px #ffe789); } }
+@keyframes jp-croak { from { transform: scale(.97, .91) rotate(-3deg); } to { transform: scale(1.02, 1.06) rotate(2deg); } }
+@keyframes jp-pour {
+  0% { transform: translate(0, 0) scale(.48); opacity: .85; }
+  7% { transform: translate(var(--spout, 9%), 2%) scale(.75); opacity: 1; }
+  15% { transform: translate(var(--arc), 7%); }
+  28% { transform: translate(calc(var(--arc) * .83 + var(--jp-drift) * .28), 18%); }
+  60% { transform: translate(calc(var(--arc) * .3 + var(--jp-drift) * .72), 54%); }
+  88% { transform: translate(var(--jp-drift), 100%); opacity: 1; }
+  94% { transform: translate(calc(var(--jp-drift) - 3%), 96%); }
+  100% { transform: translate(calc(var(--jp-drift) - 6%), 105%); opacity: 0; }
+}
+@keyframes jp-flip {
+  0% { transform: rotate(0) scaleX(1); }
+  50% { transform: rotate(calc(var(--jp-spin) / 2)) scaleX(.25); }
+  100% { transform: rotate(var(--jp-spin)) scaleX(1); }
+}
+@keyframes jp-pounce {
+  0%, 100% { transform: scaleY(.96) skewX(-1deg); }
+  50% { transform: scaleY(1.04) skewX(1deg); }
+}
+@keyframes jp-step { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
+@keyframes jp-nod { from { transform: rotate(-3deg); } to { transform: translateY(3%) rotate(3deg); } }
+@keyframes jp-tail { from { transform: rotate(-7deg); } to { transform: rotate(13deg); } }
+@keyframes jp-wave { from { transform: rotate(-9deg); } to { transform: rotate(21deg); } }

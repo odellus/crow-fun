@@ -1,4 +1,3 @@
-import * as React from "react";
 import { jpClass, type JackpotDecorationProps } from "./shared";
 
 export function DragonDivider({

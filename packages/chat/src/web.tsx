@@ -2,8 +2,7 @@ import { StrictMode, useCallback, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Settings2Icon } from "lucide-react";
 import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
-import { useAuiState } from "@assistant-ui/react";
-import { JackpotTurnCelebration, Pantheon, WingedBanner } from "@/components/jackpot";
+import { JackpotMachine, JackpotWelcome } from "@/components/jackpot/machine";
 import { useThemeName } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { ChatSession, ChatThread } from "@/components/chat-session";
@@ -89,15 +88,9 @@ function Chrome({ endpoint, onOpenSettings }: { endpoint: string; onOpenSettings
         data-state={state}
         className={`size-2 shrink-0 rounded-full ${DOT[state] ?? DOT.disconnected}`}
       />
-      {jackpot ? (
-        <WingedBanner className="min-w-0 flex-1">
-          <span data-testid="endpoint" title={endpoint}>{title || endpoint}</span>
-        </WingedBanner>
-      ) : (
-        <span className="text-muted-foreground truncate font-mono text-xs" data-testid="endpoint" title={endpoint}>
-          {title || endpoint}
-        </span>
-      )}
+      <span className="text-muted-foreground truncate font-mono text-xs" data-testid="endpoint" title={endpoint}>
+        {title || endpoint}
+      </span>
       <span className="text-muted-foreground shrink-0 text-[11px]" data-testid="connection-state">
         {state}
       </span>
@@ -116,17 +109,6 @@ function Chrome({ endpoint, onOpenSettings }: { endpoint: string; onOpenSettings
         </Button>
       </div>
     </header>
-  );
-}
-
-/** The confetti rail, clipped above the composer so pieces never drift over
- *  the conversation. Lives inside ChatSession because the run state does. */
-function JackpotRail() {
-  const running = useAuiState((s) => s.thread.isRunning);
-  return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10">
-      <JackpotTurnCelebration isRunning={running} />
-    </div>
   );
 }
 
@@ -168,27 +150,14 @@ function App() {
     >
       {(sessionError) =>
         jackpot ? (
-          <>
-            <div className="jp-dock__header jp-chrome">
-              <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
-            </div>
-            <div className="jp-dock__workspace">
-              <div className="jp-dock__sidebar jp-sidebar-frame">
-                <ThreadSidebar />
-              </div>
-              <main aria-label="Crow chat" data-host="web" className="jp-dock__main">
-                {(error ?? sessionError) && (
-                  <p role="alert" className="text-destructive border-b px-3 py-1.5 text-xs" data-testid="session-error">
-                    {error ?? sessionError}
-                  </p>
-                )}
-                <div className="jp-dock__thread jp-reading-surface">
-                  <ChatThread composerStatus={ComposerStatus} />
-                </div>
-                <JackpotRail />
-              </main>
-            </div>
-          </>
+          <JackpotMachine chrome={<Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />}>
+            {(error ?? sessionError) && (
+              <p role="alert" className="text-destructive border-b px-3 py-1.5 text-xs" data-testid="session-error">
+                {error ?? sessionError}
+              </p>
+            )}
+            <ChatThread composerStatus={ComposerStatus} welcome={JackpotWelcome} />
+          </JackpotMachine>
         ) : (
           <div className="flex h-full min-h-0">
             <ThreadSidebar />
@@ -219,19 +188,7 @@ function App() {
       onSave={save}
     />
   );
-  // Jackpot is a celestial stage: the living pantheon owns the top of the
-  // screen and the chat is a console docked beneath it. Other themes keep the
-  // plain full-height application layout.
-  return jackpot ? (
-    <div className="jp-stage">
-      <div className="jp-stage__hero">
-        <Pantheon />
-      </div>
-      <div className="jp-stage__marquee" aria-hidden="true" />
-      <div className="jp-dock">{session}</div>
-      {settingsDialog}
-    </div>
-  ) : (
+  return (
     <div className="h-full">
       {session}
       {settingsDialog}

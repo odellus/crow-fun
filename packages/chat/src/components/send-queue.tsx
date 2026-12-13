@@ -107,6 +107,7 @@ export function useQueueEditor(): QueueEditorApi {
   // Enter does right now, and how to steer instead of queueing.
   const running = useAuiState((s) => s.thread.isRunning);
   const draft = useAuiState((s) => !s.composer.isEmpty);
+  const jackpot = useThemeName() === "jackpot";
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [editor, setEditor] = useState<QueueEditor>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -364,7 +365,7 @@ export function useQueueEditor(): QueueEditorApi {
         ? queue.length > 0
           ? "queued · empty enter sends first · ctrl+enter steers now"
           : "queue a follow-up — ctrl+enter steers now"
-        : "Send a message...";
+        : jackpot ? "> Enter prompt to spin" : "Send a message...";
 
   return {
     editor,

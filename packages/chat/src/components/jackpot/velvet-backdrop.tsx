@@ -1,4 +1,3 @@
-import * as React from "react";
 import { jpClass, useJackpotId, type JackpotChildrenProps } from "./shared";
 
 type JackpotCoinPileProps = {
