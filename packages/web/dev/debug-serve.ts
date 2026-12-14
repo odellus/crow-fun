@@ -41,6 +41,8 @@ if (!argv.includes("--no-build")) {
 const server = startDistServer({
   host,
   port,
-  settings: { url: `ws://${host}:${backend}/acp` },
+  // Follow the browser's own hostname: with --host 0.0.0.0 the page may arrive
+  // via localhost or the LAN address, and the agent URL must match whichever.
+  settings: (request) => ({ url: `ws://${new URL(request.url).hostname}:${backend}/acp` }),
 });
-console.log(`debug page at ${server.url} -> agent ws://${host}:${backend}/acp`);
+console.log(`debug page at ${server.url} -> agent on port ${backend} (same hostname the browser used)`);

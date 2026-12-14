@@ -45,8 +45,9 @@ export type DistServerOptions = {
   quiet?: boolean;
   /** Injected into index.html at the `<!--crow-settings-->` placeholder as the
    *  `crow-acp-settings` blob — how a debug host points the page at an agent
-   *  running on another port. */
-  settings?: Record<string, unknown>;
+   *  running on another port. A function sees each request, so the blob can
+   *  follow the hostname the browser actually used. */
+  settings?: Record<string, unknown> | ((request: Request) => Record<string, unknown>);
 };
 
 export type DistServer = {
@@ -95,9 +96,10 @@ export function startDistServer(options: DistServerOptions = {}): DistServer {
       if (!(await file.exists())) {
         return new Response(`not found: ${url.pathname}\n`, { status: 404 });
       }
-      if (options.settings && target === resolve(root, "index.html")) {
+      const settings = typeof options.settings === "function" ? options.settings(request) : options.settings;
+      if (settings && target === resolve(root, "index.html")) {
         const html = await file.text();
-        const blob = `<script id="crow-acp-settings" type="application/json">${JSON.stringify(options.settings)}</script>`;
+        const blob = `<script id="crow-acp-settings" type="application/json">${JSON.stringify(settings)}</script>`;
         return new Response(html.replace("<!--crow-settings-->", blob), {
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
         });
