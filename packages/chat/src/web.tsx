@@ -160,7 +160,7 @@ function App() {
           </JackpotMachine>
         ) : (
           <div className="flex h-full min-h-0">
-            <ThreadSidebar />
+            <ThreadSidebar collapsible />
             <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
               <Chrome endpoint={endpoint} onOpenSettings={() => setSettingsOpen(true)} />
               {(error ?? sessionError) && (

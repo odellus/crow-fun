@@ -43,6 +43,10 @@ export type DistServerOptions = {
   /** 0 asks the OS for a free port; read it back off `server.port`. */
   port?: number;
   quiet?: boolean;
+  /** Injected into index.html at the `<!--crow-settings-->` placeholder as the
+   *  `crow-acp-settings` blob — how a debug host points the page at an agent
+   *  running on another port. */
+  settings?: Record<string, unknown>;
 };
 
 export type DistServer = {
@@ -90,6 +94,13 @@ export function startDistServer(options: DistServerOptions = {}): DistServer {
       const file = Bun.file(target);
       if (!(await file.exists())) {
         return new Response(`not found: ${url.pathname}\n`, { status: 404 });
+      }
+      if (options.settings && target === resolve(root, "index.html")) {
+        const html = await file.text();
+        const blob = `<script id="crow-acp-settings" type="application/json">${JSON.stringify(options.settings)}</script>`;
+        return new Response(html.replace("<!--crow-settings-->", blob), {
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+        });
       }
       const extension = target.slice(target.lastIndexOf("."));
       if (!quiet) console.log("[serve-dist]", request.method, url.pathname, "->", target.slice(root.length + 1));

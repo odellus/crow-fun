@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { MessageSquareIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { MessageSquareIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { useAcpAgentCapabilities, useAcpSessionId } from "@assistant-ui/acp";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,20 @@ function relativeTime(iso?: string): string | undefined {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function ThreadSidebar({ className, onSelect }: { className?: string; onSelect?: () => void }) {
+/** Where the page remembers a minimized sidebar. The jackpot popover passes no
+ *  `collapsible`, so its copy of this list never reads or writes the key. */
+const COLLAPSED_KEY = "crow-chat.sidebar-collapsed";
+
+export function ThreadSidebar({
+  className,
+  onSelect,
+  collapsible = false,
+}: {
+  className?: string;
+  onSelect?: () => void;
+  /** Opt-in minimize control — the page passes it; the jackpot popover does not. */
+  collapsible?: boolean;
+}) {
   const aui = useAui();
   const items = useAuiState((s) => s.threads.threadItems);
   const ids = useAuiState((s) => s.threads.threadIds);
@@ -45,10 +58,61 @@ export function ThreadSidebar({ className, onSelect }: { className?: string; onS
   // An agent that cannot delete a session gets no delete button, rather than a
   // button that fails: the capability is advertised in the handshake.
   const canDelete = useAcpAgentCapabilities()?.sessionCapabilities?.delete != null;
+  const [collapsed, setCollapsed] = useState(() => collapsible && localStorage.getItem(COLLAPSED_KEY) === "true");
+  const toggle = () => {
+    const next = !collapsed;
+    localStorage.setItem(COLLAPSED_KEY, String(next));
+    setCollapsed(next);
+  };
+
+  const newSession = (
+    <Button
+      variant="ghost"
+      size="sm"
+      data-testid="new-thread"
+      aria-label="New session"
+      title="New session"
+      className="size-7 p-0"
+      onClick={() => {
+        aui.threads.switchToNewThread();
+        onSelect?.();
+      }}
+    >
+      <PlusIcon aria-hidden className="size-4" />
+    </Button>
+  );
+
+  if (collapsible && collapsed) {
+    return (
+      <nav
+        data-testid="thread-sidebar"
+        data-collapsed="true"
+        aria-label="Sessions"
+        className={cn(
+          "bg-sidebar text-sidebar-foreground border-sidebar-border jp-sidebar-frame flex w-10 shrink-0 flex-col items-center gap-1 border-r py-1.5",
+          className,
+        )}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="expand-sidebar"
+          aria-label="Expand sessions"
+          title="Expand sessions"
+          className="size-7 p-0"
+          onClick={toggle}
+        >
+          <PanelLeftOpenIcon aria-hidden className="size-4" />
+        </Button>
+        {newSession}
+      </nav>
+    );
+  }
 
   return (
     <nav
       data-testid="thread-sidebar"
+      data-collapsed={collapsible ? "false" : undefined}
       aria-label="Sessions"
       className={cn(
         "bg-sidebar text-sidebar-foreground border-sidebar-border jp-sidebar-frame flex w-60 shrink-0 flex-col border-r",
@@ -58,20 +122,20 @@ export function ThreadSidebar({ className, onSelect }: { className?: string; onS
       <div className="flex items-center justify-between gap-1 border-b px-2 py-1.5">
         <span className="text-muted-foreground px-1 text-xs font-medium">Sessions</span>
         <div className="flex items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="new-thread"
-            aria-label="New session"
-            title="New session"
-            className="size-7 p-0"
-            onClick={() => {
-              aui.threads.switchToNewThread();
-              onSelect?.();
-            }}
-          >
-            <PlusIcon aria-hidden className="size-4" />
-          </Button>
+          {collapsible && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="collapse-sidebar"
+              aria-label="Minimize sessions"
+              title="Minimize sessions"
+              className="size-7 p-0"
+              onClick={toggle}
+            >
+              <PanelLeftCloseIcon aria-hidden className="size-4" />
+            </Button>
+          )}
+          {newSession}
           <Button
             variant="ghost"
             size="sm"

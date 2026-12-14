@@ -10,6 +10,7 @@
     "build": "vite build --config vite.config.ts",
     "stub": "bun dev/stub-agent.ts",
     "serve": "bun dev/serve-dist.ts",
+    "debug": "bun dev/debug-serve.ts",
     "e2e": "bun test e2e"
   },
   "devDependencies": {

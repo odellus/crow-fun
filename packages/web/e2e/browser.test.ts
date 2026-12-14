@@ -320,6 +320,40 @@ describe("the built page, as an ACP client", () => {
     }
   }, TIMEOUT);
 
+  test("non-jackpot themes can minimize the session sidebar, and it stays minimized", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`${site.url}?url=${encodeURIComponent(agent.url)}`);
+      await until(() => p.getByTestId("connection-state").textContent(), "connected");
+      const sidebar = p.getByTestId("thread-sidebar");
+      await until(() => sidebar.getAttribute("data-collapsed"), "false");
+      await p.getByTestId("collapse-sidebar").click();
+      await until(() => sidebar.getAttribute("data-collapsed"), "true");
+      expect(await p.locator('[data-testid="thread-row"]').count()).toBe(0);
+
+      // The minimized rail survives a reload...
+      await p.reload();
+      await until(() => p.getByTestId("connection-state").textContent(), "connected");
+      await until(() => p.getByTestId("thread-sidebar").getAttribute("data-collapsed"), "true");
+      // ...and expands back to the full list.
+      await p.getByTestId("expand-sidebar").click();
+      await until(() => p.getByTestId("thread-sidebar").getAttribute("data-collapsed"), "false");
+      await p.locator('[data-testid="thread-row"]').first().waitFor({ timeout: TIMEOUT });
+
+      // Jackpot keeps its popover list: no minimize control there.
+      await p.evaluate(() => localStorage.setItem("crow-chat.theme", "jackpot"));
+      await p.reload();
+      await until(() => p.getByTestId("connection-state").textContent(), "connected");
+      await p.getByRole("button", { name: "Sessions", exact: true }).click();
+      await p.getByRole("dialog").waitFor();
+      expect(await p.getByTestId("collapse-sidebar").count()).toBe(0);
+      expect(await p.getByTestId("thread-sidebar").getAttribute("data-collapsed")).toBe(null);
+    } finally {
+      await ctx.close();
+    }
+  }, TIMEOUT);
+
   test("the page ran without a console error", () => {
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
