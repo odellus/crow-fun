@@ -5,6 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 
 const chat = path.resolve(import.meta.dirname, "../chat");
 
+// Dev mode: the page assumes the agent lives on its own origin, so vite
+// forwards the backend's surfaces to a real crow-fun. Override with
+// CROW_BACKEND (e.g. CROW_BACKEND=http://127.0.0.1:8787 bun run dev).
+const backend = process.env.CROW_BACKEND ?? "http://127.0.0.1:16499";
+
 /**
  * The browser host's build: the same shape as `packages/vscode-acp/vite.config.ts`
  * — root is the chat package, the entry lives in `chat/src` — with the one
@@ -18,6 +23,14 @@ export default defineConfig({
   root: chat,
   base: "./",
   plugins: [react(), tailwindcss()],
+  server: {
+    proxy: {
+      "/acp": { target: backend, ws: true },
+      "/api": { target: backend },
+      "/canvas": { target: backend },
+      "/mcp": { target: backend },
+    },
+  },
   resolve: {
     alias: { "@": path.join(chat, "src") },
     dedupe: ["react", "react-dom", "@assistant-ui/react", "@assistant-ui/core"],

@@ -14,12 +14,15 @@ open/edit/save + lazy tree right + resize/collapse. NO collab/LSP/terminal/git.
    show_html alias + editor endpoints (canvas.rs). Verified: cargo test 20/20
    green incl. old_canvas_table_gains_the_mode_column, alias + unknown-mode,
    editor round-trip (dirs-first list, read, write persists, 404 edges).
-2. [ ] Deps: bun add @uiw/react-codemirror @codemirror/language-data
-   react-resizable-panels react-arborist (in packages/chat).
-3. [ ] editor-canvas.tsx + canvas-panel.tsx mode routing. Verify: chat:test
-   green (real Bun.serve stub, no mocks), typecheck green.
-4. [ ] Gate + release -j6 + restart 8787 (`backend/target/release/crow-fun
-   --host 0.0.0.0`) + live editor demo via POST /mcp, screenshot eyeball.
+2. [x] 2026-12-15 — Deps installed in packages/chat (react-resizable-panels
+   pinned 3.0.6; v4 is an API rewrite).
+3. [x] 2026-12-15 — editor-canvas.tsx (7 tests) + canvas-panel.tsx mode routing
+   + per-tab client identity (db/bridge/canvas + web.tsx sessionStorage).
+   chat:test + typecheck green; cargo 22/22; two-browser isolation proven.
+4. [x] 2026-12-15 — Gate green (typecheck, chat:test, web:build, cargo 22/22);
+   live editor eyeball done (highlighting, collapse, drag-resize). Release
+   restart of 8787 CANCELLED by user — dev flow instead: vite 16498 proxy →
+   debug 16499, plain URL verified (101 ws upgrade through proxy).
 
 1. [x] 2026-12-15 — crow-cli execute timeout = immediate interrupt. Done:
    kernel.py deadline branch reuses the abandon SIGINT machinery, collects the

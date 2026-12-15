@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EditorCanvas } from "@/components/editor-canvas";
 
 /**
  * The canvas panel — a window onto backend-owned state, nothing more. The
- * agent's `show_html` MCP tool writes one SQLite row; this component polls
- * `GET /api/canvas` and renders what it finds in an iframe. Closing calls
+ * agent's `show_canvas` MCP tool writes one SQLite row; this component polls
+ * `GET /api/canvas` and renders what it finds: mode `html` in an iframe,
+ * mode `editor` as CodeMirror + file explorer. Closing calls
  * `POST /api/canvas/close` and lets the next poll confirm it: the panel never
  * decides on its own that the canvas is shut.
  */
@@ -15,6 +17,7 @@ export type CanvasState = {
   target?: string;
   title?: string;
   kind?: "url" | "file";
+  mode?: "html" | "editor";
   updatedAt?: string;
 };
 
@@ -28,17 +31,18 @@ export function canvasSrc(apiBase: string, canvas: CanvasState): string | null {
     : canvas.target;
 }
 
-export function CanvasPanel({ apiBase }: { apiBase: string }) {
+export function CanvasPanel({ apiBase, clientId = "default" }: { apiBase: string; clientId?: string }) {
   const [canvas, setCanvas] = useState<CanvasState>({ open: false });
+  const clientQuery = `client=${encodeURIComponent(clientId)}`;
 
   const refresh = useCallback(async () => {
     try {
-      const resp = await fetch(`${apiBase}/api/canvas`);
+      const resp = await fetch(`${apiBase}/api/canvas?${clientQuery}`);
       if (resp.ok) setCanvas((await resp.json()) as CanvasState);
     } catch {
       // Host unreachable: keep the last state the backend told us about.
     }
-  }, [apiBase]);
+  }, [apiBase, clientQuery]);
 
   useEffect(() => {
     void refresh();
@@ -48,14 +52,15 @@ export function CanvasPanel({ apiBase }: { apiBase: string }) {
 
   const close = useCallback(async () => {
     try {
-      await fetch(`${apiBase}/api/canvas/close`, { method: "POST" });
+      await fetch(`${apiBase}/api/canvas/close?${clientQuery}`, { method: "POST" });
     } finally {
       void refresh();
     }
-  }, [apiBase, refresh]);
+  }, [apiBase, clientQuery, refresh]);
 
   const src = canvasSrc(apiBase, canvas);
-  if (!src) return null;
+  const isEditor = canvas.open && canvas.mode === "editor" && !!canvas.target;
+  if (!src && !isEditor) return null;
   const label = canvas.title || canvas.target || "Canvas";
   return (
     <aside
@@ -71,16 +76,18 @@ export function CanvasPanel({ apiBase }: { apiBase: string }) {
           {label}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Open in new tab"
-            title="Open in new tab"
-            className="size-7 p-0"
-            onClick={() => window.open(src, "_blank")}
-          >
-            <ExternalLinkIcon aria-hidden className="size-4" />
-          </Button>
+          {!isEditor && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+              className="size-7 p-0"
+              onClick={() => window.open(src!, "_blank")}
+            >
+              <ExternalLinkIcon aria-hidden className="size-4" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -94,13 +101,19 @@ export function CanvasPanel({ apiBase }: { apiBase: string }) {
           </Button>
         </div>
       </div>
-      <iframe
-        data-testid="canvas-iframe"
-        src={src}
-        title={label}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-        className="min-h-0 w-full flex-1 border-0 bg-white"
-      />
+      {isEditor ? (
+        <div className="min-h-0 flex-1">
+          <EditorCanvas apiBase={apiBase} target={canvas.target!} />
+        </div>
+      ) : (
+        <iframe
+          data-testid="canvas-iframe"
+          src={src!}
+          title={label}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          className="min-h-0 w-full flex-1 border-0 bg-white"
+        />
+      )}
     </aside>
   );
 }

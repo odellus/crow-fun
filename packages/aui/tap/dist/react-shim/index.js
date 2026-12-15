@@ -19,6 +19,7 @@ export * from "react";
 //#region src/react-shim/index.ts
 const inTap = () => peekResourceFiber() !== null;
 const ReactRuntime = React;
+const Component = ReactRuntime.Component;
 const useState = (initialState) => inTap() ? useState$2(initialState) : ReactRuntime.useState(initialState);
 const useReducer = (reducer, initialArg, init) => inTap() ? useReducer$2(reducer, initialArg, init) : ReactRuntime.useReducer(reducer, initialArg, init);
 const useRef = (initialValue) => inTap() ? useRef$2(initialValue) : ReactRuntime.useRef(initialValue);
@@ -50,4 +51,4 @@ const createContext = (defaultValue) => {
 const use = (usable) => inTap() && isReadableTapContext(usable) ? use$1(usable) : ReactRuntime.use(usable);
 const useContext = (context) => inTap() && isReadableTapContext(context) ? use$1(context) : ReactRuntime.useContext(context);
 //#endregion
-export { Children, Fragment, Suspense, cloneElement, createContext, createElement, react_default as default, forwardRef, isValidElement, lazy, memo, use, useCallback, useContext, useDebugValue, useDeferredValue, useEffect, useEffectEvent, useId, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore };
+export { Children, Component, Fragment, Suspense, cloneElement, createContext, createElement, react_default as default, forwardRef, isValidElement, lazy, memo, use, useCallback, useContext, useDebugValue, useDeferredValue, useEffect, useEffectEvent, useId, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore };

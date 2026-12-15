@@ -11,6 +11,12 @@
 //! single source of truth — the frontend polls `GET /api/canvas` and closes
 //! via `POST /api/canvas/close`; it never decides anything itself.
 //!
+//! Every route is scoped to a `client` — one browser tab's identity. The
+//! tab sends `?client=` on its polls and on its `/acp` websocket; the bridge
+//! appends the same client to the MCP URL it injects into that tab's
+//! sessions, so an agent's tool call lands on exactly the tab that owns the
+//! session. No client param means the shared `default` slot (curl, tests).
+//!
 //! Deliberately hand-rolled JSON-RPC: initialize / tools/list / tools/call /
 //! ping is the entire MCP surface a tool-only server needs, and a crate
 //! ceremony would hide the four lines that matter.
@@ -88,7 +94,7 @@ fn rpc_error(id: &Value, code: i64, message: impl std::fmt::Display) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message.to_string()}})
 }
 
-fn call_tool(db: &Db, id: &Value, req: &Value) -> Value {
+fn call_tool(db: &Db, id: &Value, req: &Value, client: &str) -> Value {
     let params = req.get("params").cloned().unwrap_or(Value::Null);
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     if name != "show_canvas" && name != "show_html" {
@@ -111,7 +117,7 @@ fn call_tool(db: &Db, id: &Value, req: &Value) -> Value {
         }});
     }
     let title = args.get("title").and_then(Value::as_str).unwrap_or("");
-    if let Err(e) = db.canvas_set(target, title, kind, mode) {
+    if let Err(e) = db.canvas_set(client, target, title, kind, mode) {
         return rpc_error(id, -32000, e);
     }
     tracing::info!("canvas shows {target} ({kind}, {mode})");
@@ -127,7 +133,7 @@ fn call_tool(db: &Db, id: &Value, req: &Value) -> Value {
 }
 
 /// One JSON-RPC request → its response, or `None` for a notification.
-fn dispatch(db: &Db, req: &Value) -> Option<Value> {
+fn dispatch(db: &Db, req: &Value, client: &str) -> Option<Value> {
     let method = req.get("method").and_then(Value::as_str)?;
     let id = req.get("id")?;
     let result = match method {
@@ -141,22 +147,23 @@ fn dispatch(db: &Db, req: &Value) -> Option<Value> {
         }),
         "ping" => json!({}),
         "tools/list" => json!({"tools": [serde_json::from_str::<Value>(SHOW_CANVAS_TOOL).unwrap()]}),
-        "tools/call" => return Some(call_tool(db, id, req)),
+        "tools/call" => return Some(call_tool(db, id, req, client)),
         _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
     };
     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
-async fn mcp(State(db): State<Arc<Db>>, Json(req): Json<Value>) -> Response {
+async fn mcp(State(db): State<Arc<Db>>, Query(q): Query<ClientQuery>, Json(req): Json<Value>) -> Response {
+    let client = client_of(&q);
     if let Some(batch) = req.as_array() {
-        let responses: Vec<Value> = batch.iter().filter_map(|r| dispatch(&db, r)).collect();
+        let responses: Vec<Value> = batch.iter().filter_map(|r| dispatch(&db, r, client)).collect();
         return if responses.is_empty() {
             StatusCode::ACCEPTED.into_response()
         } else {
             Json(Value::Array(responses)).into_response()
         };
     }
-    match dispatch(&db, &req) {
+    match dispatch(&db, &req, client) {
         Some(resp) => Json(resp).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
@@ -174,13 +181,25 @@ fn api_error(status: StatusCode, message: impl std::fmt::Display) -> ApiError {
     (status, Json(json!({ "error": message.to_string() })))
 }
 
-async fn get_canvas(State(db): State<Arc<Db>>) -> Result<Json<Value>, ApiError> {
-    db.canvas_get().map(Json).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
+async fn get_canvas(State(db): State<Arc<Db>>, Query(q): Query<ClientQuery>) -> Result<Json<Value>, ApiError> {
+    db.canvas_get(client_of(&q)).map(Json).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-async fn close_canvas(State(db): State<Arc<Db>>) -> Result<Json<Value>, ApiError> {
-    db.canvas_close().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    db.canvas_get().map(Json).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
+async fn close_canvas(State(db): State<Arc<Db>>, Query(q): Query<ClientQuery>) -> Result<Json<Value>, ApiError> {
+    let client = client_of(&q);
+    db.canvas_close(client).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    db.canvas_get(client).map(Json).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ClientQuery {
+    pub(crate) client: Option<String>,
+}
+
+/// Tabs identify themselves; anything that doesn't is the shared default
+/// slot (curl, older clients, tests).
+pub(crate) fn client_of(q: &ClientQuery) -> &str {
+    q.client.as_deref().filter(|s| !s.is_empty()).unwrap_or("default")
 }
 
 #[derive(Deserialize)]
@@ -347,6 +366,31 @@ mod tests {
         }))).await;
         assert_eq!(body["result"]["isError"], true);
         tokio::fs::remove_dir_all(&dir).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn canvas_rows_are_per_client_not_global() {
+        let app = app();
+        let call = |id: u64, client: &str| {
+            let uri = format!("/mcp?client={client}");
+            Request::post(uri)
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+                    "name": "show_canvas", "arguments": {"target": "https://example.com", "title": client}
+                }}).to_string()))
+                .unwrap()
+        };
+        let (_, body) = send(&app, call(1, "tab-a")).await;
+        assert_eq!(body["result"]["isError"], false);
+        let (_, a) = send(&app, Request::get("/api/canvas?client=tab-a").body(Body::empty()).unwrap()).await;
+        let (_, b) = send(&app, Request::get("/api/canvas?client=tab-b").body(Body::empty()).unwrap()).await;
+        assert_eq!(a["open"], true);
+        assert_eq!(a["title"], "tab-a");
+        assert_eq!(b["open"], false, "another tab must not see tab-a's canvas");
+        // Closing tab-a's canvas leaves tab-b untouched (and vice versa).
+        let (_, _) = send(&app, Request::post("/api/canvas/close?client=tab-a").body(Body::empty()).unwrap()).await;
+        let (_, a) = send(&app, Request::get("/api/canvas?client=tab-a").body(Body::empty()).unwrap()).await;
+        assert_eq!(a["open"], false);
     }
 
     #[tokio::test]

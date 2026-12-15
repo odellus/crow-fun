@@ -17,15 +17,29 @@ API shape), not the collab machinery. No Yjs/OT, no LSP, no terminals, no git.
 - [x] Editor API: GET /api/editor/list?path=, GET /api/editor/read?path=,
       POST /api/editor/write {path,content}. Verified: cargo round-trip tests
       (list dirs-first, read content, write persists, 404/400 edges).
-- [ ] Frontend deps (all MIT, commoditized): @uiw/react-codemirror,
-      @codemirror/language-data, react-resizable-panels, react-arborist.
-- [ ] editor-canvas.tsx: CM6 editor (TOSS patterns) + file explorer RIGHT,
-      resizable (react-resizable-panels) + collapsible; open/edit/Cmd-S save.
-      Verify: bun tests against real Bun.serve stub; browser eyeball.
-- [ ] canvas-panel.tsx routes mode=editor to EditorCanvas, html keeps iframe.
-      Verify: existing canvas tests stay green + new mode test.
-- [ ] Full gate: web:typecheck, chat:test, web:build, cargo test; release
-      build -j6; restart 8787 same command; live show_canvas editor demo.
+- [x] Frontend deps (all MIT, commoditized): @uiw/react-codemirror 4.25.14,
+      @codemirror/language-data/language/view/state, theme-one-dark,
+      @lezer/highlight, react-resizable-panels 3.0.6 (v4 is a rewrite — pinned
+      classic API), react-arborist 5.3.0.
+- [x] editor-canvas.tsx: CM6 editor (TOSS patterns: Mod-s via saveRef, CSS-var
+      chrome theme, controlled value) + lazy file explorer RIGHT (dirs-first,
+      load on onToggle), resizable + collapsible via Panel ref; open/edit/save.
+      Verified: 7 bun tests vs real Bun.serve + happy-dom; live browser eyeball
+      (Rust highlighting, collapse 128.75→1→128.75px, drag-resize →229.97px).
+- [x] canvas-panel.tsx routes mode=editor to EditorCanvas, html keeps iframe.
+      Verified: chat:test green incl. mode routing + html regression.
+- [x] Per-tab canvas identity: canvas table keyed by client (was global id=1),
+      sessionStorage client id rides /acp?client= + poll/close, bridge.rs
+      mcp_url_for stamps client onto injected MCP URL. Verified: cargo
+      canvas_rows_are_per_client_not_global + migration test; two-browser
+      fan-out proof (tab A editor visible, tab B nothing).
+- [x] Dev testing flow: vite proxy /acp(ws)/api/canvas/mcp → 16499 debug
+      backend; plain URL http://192.168.1.157:16498/ works (curl: 101 Switching
+      Protocols through proxy). tap react-shim explicit Component export for
+      vite dev ESM interop.
+- [x] Full gate: web:typecheck ✓, chat:test ✓, web:build ✓, cargo test 22/22 ✓.
+      Release rebuild/restart of 8787 CANCELLED by user — do not redo unasked;
+      8787 still runs pre-per-client release. Dev flow is 16498→16499.
 
 - [x] 2026-12-15 — crow-cli execute: timeout now SIGINTs the cell (grace-window
       drain, timed_out=true, kernel free next call); proc.run kills its child's
@@ -70,7 +84,6 @@ API shape), not the collab machinery. No Yjs/OT, no LSP, no terminals, no git.
 ## Deferred (user explicitly parked — do NOT work these now)
 - cwd as an agent-init argument so two tabs don't step on each other (much later)
 - landing page → dashboard transition, "proper app/website"
-- editor tab (CodeMirror, word wrap, syntax highlighting), file explorer
 - langfuse-style observability, notes/filesystem, typst, atproto ("Everything App")
 
 ## Standing directives

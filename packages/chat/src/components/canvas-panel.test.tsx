@@ -116,9 +116,49 @@ describe("CanvasPanel", () => {
     const container = doc.createElement("div");
     doc.body.appendChild(container);
     const root = createRoot(container as any);
-    await act(async () => root.render(<CanvasPanel apiBase={`http://localhost:${server.port}`} />));
+    const port = server.port;
+    await act(async () => root.render(<CanvasPanel apiBase={`http://localhost:${port}`} />));
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(doc.querySelector('[data-testid="canvas-panel"]')).toBeNull();
     await act(async () => root.unmount());
+  });
+
+  test("two tabs are two identities: one tab's canvas never fans out to the other", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const url = new URL(req.url);
+        const client = url.searchParams.get("client") ?? "default";
+        if (url.pathname === "/api/canvas") {
+          return Response.json(
+            client === "tab-a"
+              ? { open: true, kind: "url", target: "https://a.dev", title: "A" }
+              : { open: false },
+          );
+        }
+        return Response.json({ open: false });
+      },
+    });
+    installDom();
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+    const doc = (globalThis as any).document;
+    const port = server.port;
+    const base = `http://localhost:${port}`;
+    const containerA = doc.createElement("div");
+    const containerB = doc.createElement("div");
+    doc.body.appendChild(containerA);
+    doc.body.appendChild(containerB);
+    const rootA = createRoot(containerA as any);
+    const rootB = createRoot(containerB as any);
+    await act(async () => {
+      rootA.render(<CanvasPanel apiBase={base} clientId="tab-a" />);
+      rootB.render(<CanvasPanel apiBase={base} clientId="tab-b" />);
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(containerA.querySelector('[data-testid="canvas-panel"]')).toBeTruthy();
+    expect(containerA.querySelector('[data-testid="canvas-title"]').textContent).toBe("A");
+    expect(containerB.querySelector('[data-testid="canvas-panel"]')).toBeNull();
+    await act(async () => { rootA.unmount(); rootB.unmount(); });
   });
 });

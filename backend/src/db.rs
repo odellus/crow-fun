@@ -10,6 +10,8 @@ use anyhow::Context;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
+// Thomas Wood WUZ HERE
+
 pub struct Db {
     conn: Mutex<Connection>,
     /// In-flight client requests, so agent responses can be matched to the
@@ -54,7 +56,7 @@ CREATE TABLE IF NOT EXISTS events(
 );
 CREATE INDEX IF NOT EXISTS events_session ON events(session_id, id);
 CREATE TABLE IF NOT EXISTS canvas(
-  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  client     TEXT PRIMARY KEY,
   target     TEXT NOT NULL,
   title      TEXT NOT NULL DEFAULT '',
   kind       TEXT NOT NULL DEFAULT 'url',
@@ -64,14 +66,28 @@ CREATE TABLE IF NOT EXISTS canvas(
 );
 "#;
 
-/// CREATE TABLE IF NOT EXISTS leaves pre-existing tables untouched, so columns
-/// added after a DB was first opened need an explicit ALTER.
+/// CREATE TABLE IF NOT EXISTS leaves pre-existing tables untouched. The
+/// canvas went from one global row (id=1) to one row per browser tab
+/// (client key) — every tab and every backend instance sharing this DB used
+/// to fan out into one canvas. Canvas state is ephemeral UI state, so the
+/// old table is dropped, not migrated.
 fn migrate(conn: &Connection) -> anyhow::Result<()> {
-    let has_mode: bool = conn
-        .prepare("SELECT 1 FROM pragma_table_info('canvas') WHERE name = 'mode'")?
+    let has_client: bool = conn
+        .prepare("SELECT 1 FROM pragma_table_info('canvas') WHERE name = 'client'")?
         .exists([])?;
-    if !has_mode {
-        conn.execute_batch("ALTER TABLE canvas ADD COLUMN mode TEXT NOT NULL DEFAULT 'html'")?;
+    if !has_client {
+        conn.execute_batch(
+            "DROP TABLE IF EXISTS canvas;
+             CREATE TABLE canvas(
+               client     TEXT PRIMARY KEY,
+               target     TEXT NOT NULL,
+               title      TEXT NOT NULL DEFAULT '',
+               kind       TEXT NOT NULL DEFAULT 'url',
+               mode       TEXT NOT NULL DEFAULT 'html',
+               open       INTEGER NOT NULL DEFAULT 1,
+               updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )?;
     }
     Ok(())
 }
@@ -112,23 +128,24 @@ impl Db {
         ).ok();
     }
 
-    /// The canvas is one backend-owned slot: the last thing the agent asked
-    /// to show. The frontend only ever reads it.
-    pub fn canvas_set(&self, target: &str, title: &str, kind: &str, mode: &str) -> anyhow::Result<()> {
+    /// The canvas is one backend-owned slot PER TAB: the last thing the
+    /// agent asked to show that tab's session. The frontend only ever reads
+    /// its own client's row.
+    pub fn canvas_set(&self, client: &str, target: &str, title: &str, kind: &str, mode: &str) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
-            "INSERT INTO canvas(id, target, title, kind, mode, open) VALUES(1, ?1, ?2, ?3, ?4, 1)
-             ON CONFLICT(id) DO UPDATE SET target = ?1, title = ?2, kind = ?3, mode = ?4, open = 1, updated_at = datetime('now')",
-            rusqlite::params![target, title, kind, mode],
+            "INSERT INTO canvas(client, target, title, kind, mode, open) VALUES(?1, ?2, ?3, ?4, ?5, 1)
+             ON CONFLICT(client) DO UPDATE SET target = ?2, title = ?3, kind = ?4, mode = ?5, open = 1, updated_at = datetime('now')",
+            rusqlite::params![client, target, title, kind, mode],
         )?;
         Ok(())
     }
 
-    pub fn canvas_get(&self) -> anyhow::Result<Value> {
+    pub fn canvas_get(&self, client: &str) -> anyhow::Result<Value> {
         let conn = self.conn.lock().unwrap();
         let row = conn.query_row(
-            "SELECT target, title, kind, mode, open, updated_at FROM canvas WHERE id = 1",
-            [],
+            "SELECT target, title, kind, mode, open, updated_at FROM canvas WHERE client = ?1",
+            [client],
             |r| Ok(json!({
                 "target": r.get::<_, String>(0)?,
                 "title": r.get::<_, String>(1)?,
@@ -145,9 +162,9 @@ impl Db {
         }
     }
 
-    pub fn canvas_close(&self) -> anyhow::Result<()> {
+    pub fn canvas_close(&self, client: &str) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
-        conn.execute("UPDATE canvas SET open = 0, updated_at = datetime('now') WHERE id = 1", [])?;
+        conn.execute("UPDATE canvas SET open = 0, updated_at = datetime('now') WHERE client = ?1", [client])?;
         Ok(())
     }
 
@@ -549,7 +566,7 @@ mod tests {
     }
 
     #[test]
-    fn old_canvas_table_gains_the_mode_column() {
+    fn old_global_canvas_table_is_replaced_by_per_client_rows() {
         let dir = std::env::temp_dir().join(format!("crow-db-migrate-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("old.db");
@@ -568,11 +585,11 @@ mod tests {
             ).unwrap();
         }
         let db = Db::open(&path).unwrap();
-        let canvas = db.canvas_get().unwrap();
-        assert_eq!(canvas["mode"], "html");
-        assert_eq!(canvas["target"], "/tmp/old.html");
-        db.canvas_set("/tmp/new.rs", "", "file", "editor").unwrap();
-        assert_eq!(db.canvas_get().unwrap()["mode"], "editor");
+        // The old global row is gone; each tab starts closed.
+        assert_eq!(db.canvas_get("tab-a").unwrap()["open"], false);
+        db.canvas_set("tab-a", "/tmp/new.rs", "", "file", "editor").unwrap();
+        assert_eq!(db.canvas_get("tab-a").unwrap()["mode"], "editor");
+        assert_eq!(db.canvas_get("tab-b").unwrap()["open"], false);
         drop(db);
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -3,7 +3,7 @@
 //! the agent→client requests the host parked in `proxy.replies`. Agent frames
 //! arrive over the per-client channel the host broadcasts on.
 
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use futures_util::{SinkExt, StreamExt};
@@ -12,11 +12,21 @@ use tokio::sync::mpsc;
 
 use agent_client_protocol::Error as AcpError;
 
+use crate::canvas::{client_of, ClientQuery};
 use crate::host::BrowserFrame;
 use crate::state::AppState;
 
-pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
-    ws.on_upgrade(move |socket| run(socket, state))
+pub async fn ws_handler(ws: WebSocketUpgrade, Query(q): Query<ClientQuery>, State(state): State<AppState>) -> Response {
+    let tab = client_of(&q).to_string();
+    ws.on_upgrade(move |socket| run(socket, state, tab))
+}
+
+/// The MCP URL this tab's sessions get: the tool call must land on the
+/// canvas row of the tab that owns the session, not a global slot.
+pub fn mcp_url_for(base: &str, client: &str) -> String {
+    let safe: String = client.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    let safe = if safe.is_empty() { "default".to_string() } else { safe };
+    format!("{base}?client={safe}")
 }
 
 /// The host's own MCP server, merged into every session's `mcpServers` so
@@ -37,7 +47,8 @@ pub fn inject_host_mcp(frame: &mut Value, url: &str) {
     list.push(json!({"type": "http", "name": "crow-fun", "url": url, "headers": []}));
 }
 
-async fn run(socket: WebSocket, state: AppState) {
+async fn run(socket: WebSocket, state: AppState, tab: String) {
+    let mcp_url = mcp_url_for(&state.mcp_url, &tab);
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
     let client_id = state.host.proxy.clients.lock().unwrap().register(tx);
@@ -82,7 +93,7 @@ async fn run(socket: WebSocket, state: AppState) {
                         frame["params"]["cwd"] = Value::String(cwd.to_string_lossy().into_owned());
                     }
                 }
-                inject_host_mcp(&mut frame, &state.mcp_url);
+                inject_host_mcp(&mut frame, &mcp_url);
                 state.db.tap_client(&frame);
                 if state.host.inbox.send(BrowserFrame { client_id, frame }).is_err() {
                     break;
@@ -150,6 +161,13 @@ mod tests {
         let servers = frame["params"]["mcpServers"].as_array().unwrap();
         assert_eq!(servers.len(), 1, "stale crow-fun must be replaced, not doubled");
         assert_eq!(servers[0]["url"], URL);
+    }
+
+    #[test]
+    fn mcp_url_carries_the_tab_identity() {
+        assert_eq!(mcp_url_for(URL, "tab-abc_123"), format!("{URL}?client=tab-abc_123"));
+        assert_eq!(mcp_url_for(URL, ""), format!("{URL}?client=default"));
+        assert_eq!(mcp_url_for(URL, "a&b=c"), format!("{URL}?client=abc"));
     }
 
     #[test]

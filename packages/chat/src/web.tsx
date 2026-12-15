@@ -52,6 +52,27 @@ const browser = typeof window !== "undefined" && typeof document !== "undefined"
 const storage = browser ? window.localStorage : null;
 const pageOrigin = browser ? window.location.origin : undefined;
 
+/**
+ * This tab's canvas identity. sessionStorage is per-tab: a new tab is a new
+ * identity (like a new Google search — tabs don't sync), a reload keeps it.
+ * The id rides the /acp websocket as ?client=, the bridge stamps it onto the
+ * MCP URL it injects into this tab's sessions, and CanvasPanel polls with it,
+ * so an agent's canvas lands in exactly the tab that owns the session.
+ * randomUUID needs a secure context; LAN http gets the fallback.
+ */
+function tabClientId(): string {
+  if (!browser) return "default";
+  const existing = window.sessionStorage.getItem("crow-canvas-client");
+  if (existing) return existing;
+  const id =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  window.sessionStorage.setItem("crow-canvas-client", id);
+  return id;
+}
+const tabClient = tabClientId();
+
 const initial: ResolvedSettings = readSettings({
   search: browser ? window.location.search : "",
   storage,
@@ -149,10 +170,11 @@ function App() {
     );
   }
 
+  const sessionUrl = `${endpoint}${endpoint.includes("?") ? "&" : "?"}client=${encodeURIComponent(tabClient)}`;
   const session = (
     <ChatSession
       key={sessionKey}
-      url={endpoint}
+      url={sessionUrl}
       cwd={settings.cwd}
       mcpServers={mcp.servers}
       protocol={settings.protocol === "auto" ? "auto" : (Number(settings.protocol) as 1 | 2)}
@@ -183,7 +205,7 @@ function App() {
                     <ChatThread composerStatus={ComposerStatus} />
                   </div>
                 </main>
-                <CanvasPanel apiBase={apiBase} />
+                <CanvasPanel apiBase={apiBase} clientId={tabClient} />
               </div>
             </div>
           </div>
