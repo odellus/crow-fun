@@ -1,6 +1,12 @@
-import { StrictMode, useCallback, useMemo, useState } from "react";
+import { StrictMode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Settings2Icon } from "lucide-react";
+import {
+  Panel,
+  PanelGroup,
+  PanelResizeHandle,
+  type ImperativePanelHandle,
+} from "react-resizable-panels";
 import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
 import { JackpotMachine, JackpotWelcome } from "@/components/jackpot/machine";
 import { useThemeName } from "@/lib/theme";
@@ -137,6 +143,16 @@ function Chrome({ endpoint, onOpenSettings }: { endpoint: string; onOpenSettings
 function App() {
   const [resolved, setResolved] = useState<ResolvedSettings>(initial);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The chat/canvas split. CanvasPanel stays mounted while closed (it is the
+  // poll that learns the canvas opened); its panel collapses to zero instead.
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const canvasPanel = useRef<ImperativePanelHandle | null>(null);
+  useLayoutEffect(() => {
+    const p = canvasPanel.current;
+    if (!p) return;
+    if (canvasOpen) p.expand();
+    else p.collapse();
+  }, [canvasOpen]);
   const jackpot = useThemeName() === "jackpot";
   const { settings, warnings, error } = resolved;
   const mcp = useMemo(() => parseMcpConfig(settings.mcpConfig), [settings.mcpConfig]);
@@ -199,14 +215,26 @@ function App() {
                   {error ?? sessionError}
                 </p>
               )}
-              <div className="flex h-full min-h-0 min-w-0 flex-1">
-                <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full min-h-0 min-w-0 flex-1 flex-col">
-                  <div className="min-h-0 flex-1">
-                    <ChatThread composerStatus={ComposerStatus} />
-                  </div>
-                </main>
-                <CanvasPanel apiBase={apiBase} clientId={tabClient} />
-              </div>
+              <PanelGroup direction="horizontal" className="min-h-0 flex-1">
+                <Panel minSize={25}>
+                  <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full w-full min-h-0 min-w-0 flex-col">
+                    <div className="min-h-0 flex-1">
+                      <ChatThread composerStatus={ComposerStatus} />
+                    </div>
+                  </main>
+                </Panel>
+                <PanelResizeHandle
+                  disabled={!canvasOpen}
+                  data-testid="canvas-split"
+                  className={cn(
+                    "bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary",
+                    canvasOpen ? "w-1 cursor-col-resize" : "w-0",
+                  )}
+                />
+                <Panel ref={canvasPanel} defaultSize={50} minSize={20} collapsible collapsedSize={0}>
+                  <CanvasPanel apiBase={apiBase} clientId={tabClient} onOpenChange={setCanvasOpen} />
+                </Panel>
+              </PanelGroup>
             </div>
           </div>
         )

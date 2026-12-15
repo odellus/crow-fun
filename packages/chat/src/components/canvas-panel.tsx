@@ -31,9 +31,17 @@ export function canvasSrc(apiBase: string, canvas: CanvasState): string | null {
     : canvas.target;
 }
 
-export function CanvasPanel({ apiBase, clientId = "default" }: { apiBase: string; clientId?: string }) {
+export function CanvasPanel({ apiBase, clientId = "default", onOpenChange }: {
+  apiBase: string;
+  clientId?: string;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [canvas, setCanvas] = useState<CanvasState>({ open: false });
   const clientQuery = `client=${encodeURIComponent(clientId)}`;
+
+  // The host page owns the chat/canvas split; it needs to know when the
+  // canvas appears so it can expand the panel (and collapse it on close).
+  useEffect(() => { onOpenChange?.(canvas.open); }, [canvas.open, onOpenChange]);
 
   const refresh = useCallback(async () => {
     try {
@@ -65,7 +73,7 @@ export function CanvasPanel({ apiBase, clientId = "default" }: { apiBase: string
   return (
     <aside
       data-testid="canvas-panel"
-      className="flex h-full min-h-0 w-1/2 min-w-0 flex-col border-l"
+      className="flex h-full min-h-0 w-full min-w-0 flex-col border-l"
     >
       <div className="flex items-center gap-2 border-b px-3 py-1.5">
         <span

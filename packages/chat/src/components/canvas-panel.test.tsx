@@ -104,6 +104,43 @@ describe("CanvasPanel", () => {
     await act(async () => root.unmount());
   });
 
+  test("onOpenChange reports the backend's open state both ways", async () => {
+    const state: Record<string, unknown> = { open: true, kind: "url", target: "https://x.dev", title: "X" };
+    server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url);
+        if (url.pathname === "/api/canvas") return Response.json(state);
+        if (url.pathname === "/api/canvas/close" && req.method === "POST") {
+          state.open = false;
+          return Response.json(state);
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+    const seen: boolean[] = [];
+    installDom();
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+    const doc = (globalThis as any).document;
+    const container = doc.createElement("div");
+    doc.body.appendChild(container);
+    const root = createRoot(container as any);
+    const port = server.port;
+    await act(async () => root.render(
+      <CanvasPanel apiBase={`http://localhost:${port}`} onOpenChange={(o) => seen.push(o)} />,
+    ));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(seen).toContain(true);
+    const close = doc.querySelector('[data-testid="canvas-close"]');
+    await act(async () => {
+      close.dispatchEvent(new (globalThis as any).MouseEvent("click", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(seen[seen.length - 1]).toBe(false);
+    await act(async () => root.unmount());
+  });
+
   test("a closed canvas renders nothing", async () => {
     server = Bun.serve({
       port: 0,
