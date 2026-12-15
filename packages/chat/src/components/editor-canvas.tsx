@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
-import { EditorView, keymap } from "@codemirror/view";
+import { keymap } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
-import { oneDark } from "@codemirror/theme-one-dark";
 import {
   Panel,
   PanelGroup,
@@ -23,6 +22,8 @@ import {
   SaveIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useColorScheme } from "@/lib/theme";
+import { codeHighlight, editorChrome } from "@/lib/editor-theme";
 
 /**
  * The editor canvas — `show_canvas mode=editor`. CodeMirror 6 (the glyph
@@ -85,16 +86,6 @@ function useSize<T extends HTMLElement>() {
   return { ref, ...size };
 }
 
-const chromeTheme = EditorView.theme(
-  {
-    "&": { backgroundColor: "var(--background)", height: "100%" },
-    ".cm-scroller": { fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontSize: "13px" },
-    ".cm-gutters": { borderRight: "1px solid var(--border)" },
-    "&.cm-focused": { outline: "none" },
-  },
-  { dark: true },
-);
-
 function TreeNode({ node, style, onToggle }: { node: NodeApi<FsNode>; style: React.CSSProperties; onToggle: (id: string) => void }) {
   const d = node.data;
   return (
@@ -133,6 +124,8 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
   const [treeData, setTreeData] = useState<FsNode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
+  const scheme = useColorScheme();
+  const chrome = useMemo(() => editorChrome(scheme === "dark"), [scheme]);
   const loadedDirs = useRef(new Set<string>());
   const treePanel = useRef<ImperativePanelHandle | null>(null);
   const treeBox = useSize<HTMLDivElement>();
@@ -204,7 +197,7 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
   }, []);
 
   const extensions = useMemo(
-    () => [oneDark, chromeTheme, saveKeymap, ...(lang ? [lang] : [])],
+    () => [codeHighlight, saveKeymap, ...(lang ? [lang] : [])],
     [lang, saveKeymap],
   );
 
@@ -238,6 +231,7 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
             <CodeMirror
               value={content}
               height="100%"
+              theme={chrome}
               extensions={extensions}
               onChange={setContent}
               basicSetup={{ lineNumbers: true, highlightActiveLine: true, foldGutter: true }}

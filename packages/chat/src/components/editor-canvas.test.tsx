@@ -180,6 +180,32 @@ describe("EditorCanvas", () => {
   });
 });
 
+describe("theme transfer", () => {
+  test("chrome and tokens ride the app's CSS variables; dark flag follows the scheme", async () => {
+    const stub = makeStub();
+    server = serveStub(stub);
+    const { doc, root, act } = await mount((port) => <EditorCanvas apiBase={`http://localhost:${port}`} target="/r/a.rs" />);
+    const { EditorView } = await import("@codemirror/view");
+    const view = EditorView.findFromDOM(doc.querySelector(".cm-content")!)!;
+    const css = () => view.state.facet(EditorView.styleModule).map((m) => m.getRules()).join("\n");
+    // No hardcoded palette: neither the oneDark background nor @uiw's #fff light option.
+    expect(css()).not.toContain("#282c34");
+    expect(css()).not.toMatch(/background-color:\s*#fff\b/);
+    expect(css()).toContain("var(--background)");
+    expect(css()).toContain("var(--code-keyword)");
+    expect(css()).toContain("var(--code-string)");
+    // Light by default in a fresh window; the dark class flips CM's base theme.
+    expect(view.state.facet(EditorView.darkTheme)).toBe(false);
+    await act(async () => { doc.documentElement.classList.add("dark"); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(view.state.facet(EditorView.darkTheme)).toBe(true);
+    await act(async () => { doc.documentElement.classList.remove("dark"); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(view.state.facet(EditorView.darkTheme)).toBe(false);
+    await act(async () => root.unmount());
+  });
+});
+
 describe("CanvasPanel mode routing", () => {
   test("mode=editor renders the editor, not an iframe", async () => {
     const stub = makeStub();
