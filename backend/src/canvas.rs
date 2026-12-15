@@ -2,11 +2,14 @@
 //! HTTP, same app and port as everything else), the backend-owned canvas
 //! state behind its one tool, and the file serving the iframe reads.
 //!
-//! `show_html {target, title?}` is the whole tool surface: target is an
-//! http(s) URL (goes straight into the iframe) or a file path (served back
-//! through `GET /canvas/file?path=`). The SQLite row is the single source of
-//! truth — the frontend polls `GET /api/canvas` and closes via
-//! `POST /api/canvas/close`; it never decides anything itself.
+//! `show_canvas {target, title?, mode?}` is the whole tool surface. Mode
+//! `html` (the default): target is an http(s) URL (straight into the iframe)
+//! or a file path (served back through `GET /canvas/file?path=`). Mode
+//! `editor`: target is a source file the frontend opens in CodeMirror with a
+//! file explorer beside it, backed by `/api/editor/{list,read,write}`.
+//! `show_html` remains as an alias for mode=html. The SQLite row is the
+//! single source of truth — the frontend polls `GET /api/canvas` and closes
+//! via `POST /api/canvas/close`; it never decides anything itself.
 //!
 //! Deliberately hand-rolled JSON-RPC: initialize / tools/list / tools/call /
 //! ping is the entire MCP surface a tool-only server needs, and a crate
@@ -31,6 +34,9 @@ pub fn router(db: Arc<Db>) -> Router {
         .route("/api/canvas", get(get_canvas))
         .route("/api/canvas/close", post(close_canvas))
         .route("/canvas/file", get(serve_file))
+        .route("/api/editor/list", get(editor_list))
+        .route("/api/editor/read", get(editor_read))
+        .route("/api/editor/write", post(editor_write))
         .layer(middleware::from_fn(cors))
         .with_state(db)
 }
@@ -54,19 +60,24 @@ async fn cors(req: Request<axum::body::Body>, next: Next) -> Response {
     resp
 }
 
-const SHOW_HTML_TOOL: &str = r#"{
-  "name": "show_html",
-  "description": "Show a website or HTML file in the chat's canvas panel. Call this after writing an HTML file, or to preview any URL. The user sees it rendered in an iframe beside the conversation.",
+const SHOW_CANVAS_TOOL: &str = r#"{
+  "name": "show_canvas",
+  "description": "Show something in the chat's canvas panel beside the conversation. Mode 'html' (default): render a website or HTML file in an iframe — call after writing an HTML file, or to preview any URL. Mode 'editor': open a source file in a CodeMirror editor with a resizable, collapsible file explorer on the right; the user can browse, edit, and save files. Use 'editor' when the user asks to see or edit a file.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "string",
-        "description": "An http(s) URL, or a path to an HTML file (absolute, or relative to the working directory)."
+        "description": "Mode html: an http(s) URL or a path to an HTML file. Mode editor: a path to the source file to open (absolute, or relative to the working directory)."
       },
       "title": {
         "type": "string",
         "description": "Optional short label for the canvas title bar."
+      },
+      "mode": {
+        "type": "string",
+        "enum": ["html", "editor"],
+        "description": "What the canvas shows: 'html' (iframe preview, the default) or 'editor' (CodeMirror + file explorer)."
       }
     },
     "required": ["target"]
@@ -80,27 +91,37 @@ fn rpc_error(id: &Value, code: i64, message: impl std::fmt::Display) -> Value {
 fn call_tool(db: &Db, id: &Value, req: &Value) -> Value {
     let params = req.get("params").cloned().unwrap_or(Value::Null);
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-    if name != "show_html" {
+    if name != "show_canvas" && name != "show_html" {
         return rpc_error(id, -32602, format!("unknown tool: {name}"));
     }
     let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
     let Some(target) = args.get("target").and_then(Value::as_str) else {
-        return rpc_error(id, -32602, "show_html requires a string 'target'");
+        return rpc_error(id, -32602, "show_canvas requires a string 'target'");
     };
-    let kind = if target.starts_with("http://") || target.starts_with("https://") { "url" } else { "file" };
+    // show_html is the legacy alias: always html mode.
+    let mode = if name == "show_html" { "html" } else { args.get("mode").and_then(Value::as_str).unwrap_or("html") };
+    if mode != "html" && mode != "editor" {
+        return rpc_error(id, -32602, format!("unknown mode: {mode} (expected 'html' or 'editor')"));
+    }
+    let kind = if mode == "html" && (target.starts_with("http://") || target.starts_with("https://")) { "url" } else { "file" };
     if kind == "file" && !std::path::Path::new(target).is_file() {
         return json!({"jsonrpc": "2.0", "id": id, "result": {
-            "content": [{"type": "text", "text": format!("No file at {target} — write it first, then call show_html again.")}],
+            "content": [{"type": "text", "text": format!("No file at {target} — write it first, then call show_canvas again.")}],
             "isError": true
         }});
     }
     let title = args.get("title").and_then(Value::as_str).unwrap_or("");
-    if let Err(e) = db.canvas_set(target, title, kind) {
+    if let Err(e) = db.canvas_set(target, title, kind, mode) {
         return rpc_error(id, -32000, e);
     }
-    tracing::info!("canvas shows {target} ({kind})");
+    tracing::info!("canvas shows {target} ({kind}, {mode})");
+    let shown = if mode == "editor" {
+        format!("The canvas now shows {target} in the editor, with a file explorer beside it.")
+    } else {
+        format!("The canvas now shows {target}. It is rendered in the chat beside this conversation.")
+    };
     json!({"jsonrpc": "2.0", "id": id, "result": {
-        "content": [{"type": "text", "text": format!("The canvas now shows {target}. It is rendered in the chat beside this conversation.")}],
+        "content": [{"type": "text", "text": shown}],
         "isError": false
     }})
 }
@@ -119,7 +140,7 @@ fn dispatch(db: &Db, req: &Value) -> Option<Value> {
             "serverInfo": {"name": "crow-fun", "version": env!("CARGO_PKG_VERSION")},
         }),
         "ping" => json!({}),
-        "tools/list" => json!({"tools": [serde_json::from_str::<Value>(SHOW_HTML_TOOL).unwrap()]}),
+        "tools/list" => json!({"tools": [serde_json::from_str::<Value>(SHOW_CANVAS_TOOL).unwrap()]}),
         "tools/call" => return Some(call_tool(db, id, req)),
         _ => return Some(rpc_error(id, -32601, format!("method not found: {method}"))),
     };
@@ -183,6 +204,59 @@ async fn serve_file(Query(q): Query<FileQuery>) -> Response {
         .into_response()
 }
 
+/// Directory listing for the explorer: dirs first, then names, dotfiles
+/// included (this is a dev tool on the user's own machine).
+async fn editor_list(Query(q): Query<FileQuery>) -> Result<Json<Value>, ApiError> {
+    let path = std::path::Path::new(&q.path);
+    let mut rd = tokio::fs::read_dir(path).await.map_err(|e| {
+        api_error(if e.kind() == std::io::ErrorKind::NotFound { StatusCode::NOT_FOUND } else { StatusCode::BAD_REQUEST }, format!("{}: {e}", q.path))
+    })?;
+    let mut entries: Vec<Value> = Vec::new();
+    while let Some(ent) = rd.next_entry().await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))? {
+        let Ok(ft) = ent.file_type().await else { continue };
+        let name = ent.file_name().to_string_lossy().into_owned();
+        let full = ent.path().to_string_lossy().into_owned();
+        let size = ent.metadata().await.map(|m| m.len()).unwrap_or(0);
+        entries.push(json!({"name": name, "path": full, "dir": ft.is_dir(), "size": size}));
+    }
+    entries.sort_by(|a, b| {
+        let (da, db_) = (a["dir"].as_bool().unwrap_or(false), b["dir"].as_bool().unwrap_or(false));
+        db_.cmp(&da).then_with(|| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")))
+    });
+    Ok(Json(json!({"path": q.path, "entries": entries})))
+}
+
+/// File content for CodeMirror. UTF-8 only, 2 MiB cap — the editor is for
+/// source, not disk images.
+async fn editor_read(Query(q): Query<FileQuery>) -> Result<Json<Value>, ApiError> {
+    let bytes = tokio::fs::read(&q.path).await.map_err(|e| {
+        api_error(if e.kind() == std::io::ErrorKind::NotFound { StatusCode::NOT_FOUND } else { StatusCode::BAD_REQUEST }, format!("{}: {e}", q.path))
+    })?;
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Err(api_error(StatusCode::PAYLOAD_TOO_LARGE, "file exceeds the 2 MiB editor limit"));
+    }
+    let content = String::from_utf8(bytes)
+        .map_err(|_| api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "not a UTF-8 text file"))?;
+    Ok(Json(json!({"path": q.path, "content": content})))
+}
+
+#[derive(Deserialize)]
+struct WriteBody {
+    path: String,
+    content: String,
+}
+
+/// Save from the editor. Same posture as serve_file: the agent and the user
+/// already name arbitrary paths; this writes them.
+async fn editor_write(Json(body): Json<WriteBody>) -> Result<Json<Value>, ApiError> {
+    if body.path.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "empty path"));
+    }
+    tokio::fs::write(&body.path, body.content.as_bytes()).await
+        .map_err(|e| api_error(StatusCode::BAD_REQUEST, format!("{}: {e}", body.path)))?;
+    Ok(Json(json!({"ok": true, "size": body.content.len()})))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,7 +293,9 @@ mod tests {
 
         let (_, body) = send(&app, rpc(2, "tools/list", json!({}))).await;
         let tools = body["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools[0]["name"], "show_html");
+        assert_eq!(tools[0]["name"], "show_canvas");
+        let modes = tools[0]["inputSchema"]["properties"]["mode"]["enum"].as_array().unwrap();
+        assert_eq!(modes, &["html", "editor"]);
 
         let (_, body) = send(&app, rpc(3, "tools/call", json!({
             "name": "show_html", "arguments": {"target": "https://example.com", "title": "Example"}
@@ -232,8 +308,80 @@ mod tests {
         let canvas: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(canvas["open"], true);
         assert_eq!(canvas["kind"], "url");
+        assert_eq!(canvas["mode"], "html");
         assert_eq!(canvas["target"], "https://example.com");
         assert_eq!(canvas["title"], "Example");
+    }
+
+    #[tokio::test]
+    async fn show_html_alias_still_works_and_unknown_mode_rejected() {
+        let app = app();
+        let (_, body) = send(&app, rpc(1, "tools/call", json!({
+            "name": "show_html", "arguments": {"target": "https://example.com"}
+        }))).await;
+        assert_eq!(body["result"]["isError"], false);
+        let (_, body) = send(&app, rpc(2, "tools/call", json!({
+            "name": "show_canvas", "arguments": {"target": "https://example.com", "mode": "spreadsheet"}
+        }))).await;
+        assert!(body["error"]["message"].as_str().unwrap().contains("unknown mode"));
+    }
+
+    #[tokio::test]
+    async fn editor_mode_requires_a_real_file_and_persists_mode() {
+        let app = app();
+        let dir = std::env::temp_dir().join(format!("crow-canvas-editor-test-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let file = dir.join("code.rs");
+        tokio::fs::write(&file, "fn main() {}\n").await.unwrap();
+
+        let (_, body) = send(&app, rpc(1, "tools/call", json!({
+            "name": "show_canvas", "arguments": {"target": file.to_str().unwrap(), "mode": "editor"}
+        }))).await;
+        assert_eq!(body["result"]["isError"], false);
+        let (_, canvas) = send(&app, Request::get("/api/canvas").body(Body::empty()).unwrap()).await;
+        assert_eq!(canvas["mode"], "editor");
+        assert_eq!(canvas["kind"], "file");
+
+        let (_, body) = send(&app, rpc(2, "tools/call", json!({
+            "name": "show_canvas", "arguments": {"target": dir.join("nope.rs").to_str().unwrap(), "mode": "editor"}
+        }))).await;
+        assert_eq!(body["result"]["isError"], true);
+        tokio::fs::remove_dir_all(&dir).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn editor_list_read_write_round_trip() {
+        let app = app();
+        let dir = std::env::temp_dir().join(format!("crow-editor-test-{}", std::process::id()));
+        tokio::fs::create_dir_all(dir.join("sub")).await.unwrap();
+        tokio::fs::write(dir.join("b.txt"), "bee").await.unwrap();
+        tokio::fs::write(dir.join("a.txt"), "ay").await.unwrap();
+
+        let list_uri = format!("/api/editor/list?path={}", dir.to_str().unwrap());
+        let (_, body) = send(&app, Request::get(&list_uri).body(Body::empty()).unwrap()).await;
+        let entries = body["entries"].as_array().unwrap();
+        assert_eq!(entries[0]["name"], "sub");
+        assert_eq!(entries[0]["dir"], true);
+        assert_eq!(entries[1]["name"], "a.txt");
+        assert_eq!(entries[2]["name"], "b.txt");
+
+        let read_uri = format!("/api/editor/read?path={}", dir.join("a.txt").to_str().unwrap());
+        let (_, body) = send(&app, Request::get(&read_uri).body(Body::empty()).unwrap()).await;
+        assert_eq!(body["content"], "ay");
+
+        let req = Request::post("/api/editor/write")
+            .header("content-type", "application/json")
+            .body(Body::from(json!({"path": dir.join("a.txt").to_str().unwrap(), "content": "changed"}).to_string()))
+            .unwrap();
+        let (_, body) = send(&app, req).await;
+        assert_eq!(body["ok"], true);
+        assert_eq!(tokio::fs::read_to_string(dir.join("a.txt")).await.unwrap(), "changed");
+
+        let (_, body) = send(&app, Request::get("/api/editor/read?path=/nonexistent/nope.txt").body(Body::empty()).unwrap()).await;
+        assert_eq!(body["error"].as_str().is_some(), true);
+        let resp = app.clone().oneshot(Request::get("/api/editor/list?path=/nonexistent").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+        tokio::fs::remove_dir_all(&dir).await.unwrap();
     }
 
     #[tokio::test]

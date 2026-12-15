@@ -58,10 +58,23 @@ CREATE TABLE IF NOT EXISTS canvas(
   target     TEXT NOT NULL,
   title      TEXT NOT NULL DEFAULT '',
   kind       TEXT NOT NULL DEFAULT 'url',
+  mode       TEXT NOT NULL DEFAULT 'html',
   open       INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 "#;
+
+/// CREATE TABLE IF NOT EXISTS leaves pre-existing tables untouched, so columns
+/// added after a DB was first opened need an explicit ALTER.
+fn migrate(conn: &Connection) -> anyhow::Result<()> {
+    let has_mode: bool = conn
+        .prepare("SELECT 1 FROM pragma_table_info('canvas') WHERE name = 'mode'")?
+        .exists([])?;
+    if !has_mode {
+        conn.execute_batch("ALTER TABLE canvas ADD COLUMN mode TEXT NOT NULL DEFAULT 'html'")?;
+    }
+    Ok(())
+}
 
 impl Db {
     pub fn open(path: &Path) -> anyhow::Result<Self> {
@@ -71,6 +84,7 @@ impl Db {
         let conn = Connection::open(path)
             .with_context(|| format!("opening {}", path.display()))?;
         conn.execute_batch(SCHEMA)?;
+        migrate(&conn)?;
         Ok(Self { conn: Mutex::new(conn), pending: Mutex::new(HashMap::new()) })
     }
 
@@ -78,6 +92,7 @@ impl Db {
     pub fn in_memory() -> anyhow::Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
+        migrate(&conn)?;
         Ok(Self { conn: Mutex::new(conn), pending: Mutex::new(HashMap::new()) })
     }
 
@@ -99,12 +114,12 @@ impl Db {
 
     /// The canvas is one backend-owned slot: the last thing the agent asked
     /// to show. The frontend only ever reads it.
-    pub fn canvas_set(&self, target: &str, title: &str, kind: &str) -> anyhow::Result<()> {
+    pub fn canvas_set(&self, target: &str, title: &str, kind: &str, mode: &str) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
-            "INSERT INTO canvas(id, target, title, kind, open) VALUES(1, ?1, ?2, ?3, 1)
-             ON CONFLICT(id) DO UPDATE SET target = ?1, title = ?2, kind = ?3, open = 1, updated_at = datetime('now')",
-            rusqlite::params![target, title, kind],
+            "INSERT INTO canvas(id, target, title, kind, mode, open) VALUES(1, ?1, ?2, ?3, ?4, 1)
+             ON CONFLICT(id) DO UPDATE SET target = ?1, title = ?2, kind = ?3, mode = ?4, open = 1, updated_at = datetime('now')",
+            rusqlite::params![target, title, kind, mode],
         )?;
         Ok(())
     }
@@ -112,14 +127,15 @@ impl Db {
     pub fn canvas_get(&self) -> anyhow::Result<Value> {
         let conn = self.conn.lock().unwrap();
         let row = conn.query_row(
-            "SELECT target, title, kind, open, updated_at FROM canvas WHERE id = 1",
+            "SELECT target, title, kind, mode, open, updated_at FROM canvas WHERE id = 1",
             [],
             |r| Ok(json!({
                 "target": r.get::<_, String>(0)?,
                 "title": r.get::<_, String>(1)?,
                 "kind": r.get::<_, String>(2)?,
-                "open": r.get::<_, i64>(3)? != 0,
-                "updatedAt": r.get::<_, String>(4)?,
+                "mode": r.get::<_, String>(3)?,
+                "open": r.get::<_, i64>(4)? != 0,
+                "updatedAt": r.get::<_, String>(5)?,
             })),
         );
         match row {
@@ -530,6 +546,35 @@ mod tests {
         db.tap_agent(&json!({"jsonrpc":"2.0","id":9,"result":{}}));
         let msgs = db.messages("s1").unwrap();
         assert_eq!(msgs.as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn old_canvas_table_gains_the_mode_column() {
+        let dir = std::env::temp_dir().join(format!("crow-db-migrate-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE canvas(
+                  id INTEGER PRIMARY KEY CHECK (id = 1),
+                  target TEXT NOT NULL,
+                  title TEXT NOT NULL DEFAULT '',
+                  kind TEXT NOT NULL DEFAULT 'url',
+                  open INTEGER NOT NULL DEFAULT 1,
+                  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                INSERT INTO canvas(id, target) VALUES(1, '/tmp/old.html');",
+            ).unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let canvas = db.canvas_get().unwrap();
+        assert_eq!(canvas["mode"], "html");
+        assert_eq!(canvas["target"], "/tmp/old.html");
+        db.canvas_set("/tmp/new.rs", "", "file", "editor").unwrap();
+        assert_eq!(db.canvas_get().unwrap()["mode"], "editor");
+        drop(db);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
