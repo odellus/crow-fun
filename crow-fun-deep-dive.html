@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>crow-fun // deep dive</title>
+<style>
+  :root {
+    --bg: #07080d;
+    --panel: #0d1017;
+    --panel2: #11151f;
+    --line: #1e2433;
+    --txt: #d7dce6;
+    --dim: #7a8499;
+    --cyan: #22d3ee;
+    --mag: #f472b6;
+    --lime: #a3e635;
+    --amber: #fbbf24;
+    --violet: #a78bfa;
+    --gold: #e8b64c;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    background: var(--bg); color: var(--txt);
+    font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+    min-height:100vh; overflow-x:hidden;
+  }
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(600px 300px at 15% 0%, rgba(34,211,238,.08), transparent 60%),
+      radial-gradient(700px 350px at 85% 10%, rgba(244,114,182,.07), transparent 60%),
+      radial-gradient(800px 400px at 50% 100%, rgba(167,139,250,.06), transparent 60%);
+  }
+  body::after {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:1;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  }
+  .wrap { position:relative; z-index:2; max-width:1100px; margin:0 auto; padding:40px 24px 90px; }
+
+  nav {
+    position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:2px;
+    background:rgba(7,8,13,.92); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); padding:10px 0; margin-bottom:34px;
+    font-size:11.5px;
+  }
+  nav a { color:var(--dim); text-decoration:none; padding:4px 9px; border-radius:6px; transition:.15s; }
+  nav a:hover { color:var(--cyan); background:var(--panel2); }
+  nav .brand { color:var(--gold); font-weight:700; padding:4px 9px; }
+
+  .tag { color:var(--dim); font-size:12px; letter-spacing:.25em; text-transform:uppercase; }
+  h1 {
+    font-size:clamp(30px,5vw,52px); line-height:1.1; margin:10px 0 6px; font-weight:800;
+    background:linear-gradient(90deg, var(--gold), var(--mag) 45%, var(--violet) 80%, var(--cyan));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    background-size:200% 100%; animation:slide 7s linear infinite alternate;
+  }
+  @keyframes slide { to { background-position:100% 0; } }
+  .sub { color:var(--dim); font-size:14px; max-width:760px; line-height:1.7; }
+  .sub b { color:var(--txt); }
+
+  .answer {
+    margin:28px 0 8px; padding:18px 20px; border:1px solid var(--line);
+    border-left:3px solid var(--gold); background:var(--panel); border-radius:8px;
+    font-size:14px; line-height:1.8;
+  }
+  .answer .yes { color:var(--gold); font-weight:700; }
+  .answer code, p code, li code, td code { color:var(--amber); font-size:.92em; }
+
+  .stats { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0 6px; }
+  .stat {
+    border:1px solid var(--line); background:var(--panel); border-radius:8px;
+    padding:10px 16px; text-align:center; flex:1 1 120px;
+  }
+  .stat .n { font-size:22px; font-weight:800; color:var(--ac,var(--cyan)); }
+  .stat .l { font-size:10.5px; color:var(--dim); letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
+
+  section { margin-top:56px; scroll-margin-top:64px; }
+  h2 { font-size:13px; letter-spacing:.25em; text-transform:uppercase; color:var(--dim); margin:0 0 6px; }
+  h2 span { color:var(--cyan); }
+  .lede { color:var(--dim); font-size:13px; line-height:1.7; max-width:820px; margin-bottom:18px; }
+  .lede b { color:var(--txt); }
+  h3 { font-size:14px; color:var(--txt); margin:22px 0 10px; }
+  h3 em { color:var(--violet); font-style:normal; }
+
+  .fig {
+    border:1px solid var(--line); background:var(--panel); border-radius:12px;
+    padding:18px 14px 8px; margin:14px 0;
+  }
+  .fig svg { width:100%; height:auto; display:block; }
+  .figcap { color:var(--dim); font-size:11.5px; text-align:center; padding:10px 8px 8px; line-height:1.6; }
+  .figcap b { color:var(--txt); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:14px; }
+  .card {
+    border:1px solid var(--line); background:var(--panel); border-radius:10px;
+    padding:16px 18px; transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    position:relative; overflow:hidden;
+  }
+  .card:hover { transform:translateY(-3px); border-color:var(--ac,var(--cyan)); box-shadow:0 6px 24px rgba(0,0,0,.5), 0 0 18px color-mix(in srgb, var(--ac,var(--cyan)) 15%, transparent); }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--ac,var(--cyan)); opacity:.7; }
+  .card .fn { font-size:15px; font-weight:700; color:var(--ac,var(--cyan)); }
+  .card .fn small { color:var(--dim); font-weight:400; font-size:11px; margin-left:6px; }
+  .card p { font-size:12.5px; color:var(--txt); opacity:.85; line-height:1.65; margin-top:8px; }
+
+  .decisions { display:flex; flex-direction:column; gap:12px; }
+  .decision {
+    border:1px solid var(--line); background:var(--panel); border-radius:10px;
+    padding:14px 18px; display:grid; grid-template-columns:220px 1fr; gap:16px; align-items:start;
+  }
+  .decision .t { color:var(--ac,var(--cyan)); font-weight:700; font-size:13px; line-height:1.5; }
+  .decision .d { color:var(--txt); opacity:.85; font-size:12.5px; line-height:1.7; }
+  @media (max-width:700px){ .decision { grid-template-columns:1fr; gap:6px; } }
+
+  .pipeflow { display:flex; flex-wrap:wrap; align-items:stretch; gap:0; justify-content:center; margin:10px 0; }
+  .pnode {
+    border:1px solid var(--line); background:var(--panel2); border-radius:10px;
+    padding:12px 16px; text-align:center; flex:0 1 180px; min-width:150px;
+  }
+  .pnode .name { font-weight:700; font-size:12.5px; color:var(--ac,var(--cyan)); }
+  .pnode .desc { color:var(--dim); font-size:11px; margin-top:4px; line-height:1.55; }
+  .parrow { display:flex; align-items:center; padding:0 6px; color:var(--dim); font-size:18px; }
+  .lane-label { font-size:11px; color:var(--dim); letter-spacing:.15em; text-transform:uppercase; margin:16px 0 6px; }
+
+  pre.tree {
+    border:1px solid var(--line); background:var(--panel); border-radius:10px;
+    padding:18px 20px; font-size:12px; line-height:1.75; overflow-x:auto; color:var(--txt);
+  }
+  pre.tree .c { color:var(--dim); }
+  pre.tree .k { color:var(--cyan); }
+  pre.tree .g { color:var(--gold); }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin:10px 0; }
+  th { text-align:left; color:var(--dim); font-size:11px; letter-spacing:.12em; text-transform:uppercase; padding:8px 12px; border-bottom:1px solid var(--line); }
+  td { padding:9px 12px; border-bottom:1px solid var(--line); line-height:1.6; vertical-align:top; }
+  tr:last-child td { border-bottom:none; }
+  td.ok { color:var(--lime); font-weight:700; white-space:nowrap; }
+
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .chip { font-size:11px; padding:3px 10px; border-radius:99px; border:1px solid var(--line); color:var(--dim); background:var(--bg); }
+  .chip.hot { color:var(--gold); border-color:rgba(232,182,76,.4); }
+
+  .prec { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; }
+  .prec .p { border:1px solid var(--line); background:var(--panel2); border-radius:8px; padding:8px 14px; font-size:12px; }
+  .prec .p b { color:var(--cyan); }
+  .prec .gt { color:var(--dim); }
+
+  .foot { margin-top:64px; color:var(--dim); font-size:12px; border-top:1px solid var(--line); padding-top:18px; line-height:1.9; }
+  .foot .k { color:var(--gold); }
+  .cursor { display:inline-block; width:8px; height:14px; background:var(--lime); vertical-align:-2px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50%{opacity:0} }
+
+  /* svg shared */
+  text { font-family:ui-monospace,'Cascadia Code','JetBrains Mono',Menlo,Consolas,monospace; }
+  .sv-title { fill:var(--txt); font-size:13px; font-weight:700; }
+  .sv-sub { fill:var(--dim); font-size:10.5px; }
+  .sv-label { fill:var(--txt); font-size:11px; }
+  .sv-dim { fill:var(--dim); font-size:10.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <span class="brand">crow-fun</span>
+  <a href="#overview">overview</a>
+  <a href="#architecture">architecture</a>
+  <a href="#prompt">life of a prompt</a>
+  <a href="#modules">backend modules</a>
+  <a href="#decisions">design decisions</a>
+  <a href="#canvas">the canvas loop</a>
+  <a href="#frontend">frontend</a>
+  <a href="#jackpot">jackpot theme</a>
+  <a href="#astra">the astra workflow</a>
+  <a href="#verify">verification</a>
+</nav>
+
+<div class="tag">crow-fun // repository deep dive</div>
+<h1>the chat is the slot machine</h1>
+<p class="sub">A maximalist casino-jackpot web chat for <b>crow-cli agents</b> — and underneath the
+velvet and floating deities, a seriously engineered little system: <b>one Rust binary</b> that owns
+the agent process, the chat state, the canvas, and the frontend, with a <b>React app</b> that is
+itself a full ACP client. This page is the map.</p>
+
+<section id="overview" style="margin-top:30px">
+  <div class="answer">
+    <span class="yes">What it is:</span> <code>crow-fun</code> is a self-hosted web chat for an
+    ACP-speaking agent (default <code>crow-cli acp2</code>). The Rust backend <b>spawns and
+    supervises the agent</b>, bridges its stdio JSON-RPC to any number of browser tabs over a
+    WebSocket, <b>taps every frame into SQLite</b>, serves the embedded React frontend, and runs a
+    tiny <b>MCP server</b> that hands the agent one extra tool — <code>show_html</code>, which
+    renders pages in a canvas panel beside the conversation. The page you are reading came through
+    exactly that loop.<br><br>
+    <span class="yes">The twist:</span> the default theme presents the chat as a <b>celestial
+    jackpot slot machine</b> — a pantheon of continuously floating deities cut from a painted
+    poster, marquee bulbs, 777 reels, and a SPIN lever that sends your prompt. Loud on the outside,
+    strict on the inside: tool cards, diffs and code stay opaque and readable no matter how loud
+    the theme gets.
+  </div>
+  <div class="stats">
+    <div class="stat" style="--ac:var(--cyan)"><div class="n">1</div><div class="l">binary ships it all</div></div>
+    <div class="stat" style="--ac:var(--violet)"><div class="n">9</div><div class="l">rust modules · 2073 lines</div></div>
+    <div class="stat" style="--ac:var(--mag)"><div class="n">2</div><div class="l">ACP protocol versions</div></div>
+    <div class="stat" style="--ac:var(--lime)"><div class="n">143</div><div class="l">chat unit tests</div></div>
+    <div class="stat" style="--ac:var(--amber)"><div class="n">11</div><div class="l">browser e2e tests</div></div>
+    <div class="stat" style="--ac:var(--gold)"><div class="n">16</div><div class="l">cargo tests</div></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2><span>01</span> · architecture — who owns what</h2>
+  <p class="lede">The browser <b>never configures an endpoint and never talks to the agent</b>.
+  The host is the ACP client; browsers are clients of the host. One agent process per host,
+  fanned out to every connected tab. All state lives backend-side.</p>
+
+  <div class="fig">
+  <svg viewBox="0 0 1040 560" role="img" aria-label="crow-fun architecture diagram">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#7a8499"/>
+      </marker>
+      <marker id="arrC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#22d3ee"/>
+      </marker>
+      <marker id="arrM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#f472b6"/>
+      </marker>
+      <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/>
+      </marker>
+    </defs>
+
+    <!-- BROWSER -->
+    <rect x="20" y="60" width="270" height="400" rx="12" fill="#0d1017" stroke="#22d3ee" stroke-opacity=".45"/>
+    <text x="155" y="88" text-anchor="middle" class="sv-title" fill="#22d3ee">BROWSER · React app</text>
+    <text x="155" y="105" text-anchor="middle" class="sv-sub">@crow/chat · served by the host</text>
+    <g font-size="11.5">
+      <rect x="40" y="125" width="230" height="42" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="155" y="143" text-anchor="middle" class="sv-label">vendored assistant-ui</text>
+      <text x="155" y="158" text-anchor="middle" class="sv-dim">useAcpRuntime · thread state</text>
+      <rect x="40" y="177" width="230" height="42" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="155" y="195" text-anchor="middle" class="sv-label">ChatThread + tool cards</text>
+      <text x="155" y="210" text-anchor="middle" class="sv-dim">diffs · code · reasoning · queue</text>
+      <rect x="40" y="229" width="230" height="42" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="155" y="247" text-anchor="middle" class="sv-label">CanvasPanel</text>
+      <text x="155" y="262" text-anchor="middle" class="sv-dim">iframe · polls /api/canvas every 2s</text>
+      <rect x="40" y="281" width="230" height="42" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="155" y="299" text-anchor="middle" class="sv-label">themes</text>
+      <text x="155" y="314" text-anchor="middle" class="sv-dim">jackpot · light · dark · macchiato</text>
+      <rect x="40" y="333" width="230" height="42" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="155" y="351" text-anchor="middle" class="sv-label">settings dialog</text>
+      <text x="155" y="366" text-anchor="middle" class="sv-dim">GET/PUT /api/settings · AgentCard</text>
+    </g>
+    <text x="155" y="415" text-anchor="middle" class="sv-dim">many tabs = many clients,</text>
+    <text x="155" y="430" text-anchor="middle" class="sv-dim">one shared agent</text>
+
+    <!-- HOST -->
+    <rect x="370" y="30" width="310" height="500" rx="12" fill="#0d1017" stroke="#a78bfa" stroke-opacity=".5"/>
+    <text x="525" y="58" text-anchor="middle" class="sv-title" fill="#a78bfa">RUST HOST · one binary</text>
+    <g font-size="11.5">
+      <rect x="390" y="76" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="92" class="sv-label" fill="#22d3ee">bridge.rs</text>
+      <text x="404" y="106" class="sv-dim">/acp websocket · MCP injection · cwd fix</text>
+      <rect x="390" y="124" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="140" class="sv-label" fill="#a78bfa">host.rs</text>
+      <text x="404" y="154" class="sv-dim">supervisor · proxy · fan-out · routing</text>
+      <rect x="390" y="172" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="188" class="sv-label" fill="#a78bfa">negotiate.rs</text>
+      <text x="404" y="202" class="sv-dim">one initialize probe → v1 or v2</text>
+      <rect x="390" y="220" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="236" class="sv-label" fill="#f472b6">canvas.rs</text>
+      <text x="404" y="250" class="sv-dim">/mcp server · show_html · /canvas/file</text>
+      <rect x="390" y="268" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="284" class="sv-label" fill="#fbbf24">db.rs</text>
+      <text x="404" y="298" class="sv-dim">tap every frame → materialized state</text>
+      <rect x="390" y="316" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="332" class="sv-label" fill="#a3e635">assets.rs</text>
+      <text x="404" y="346" class="sv-dim">rust-embed dist · SPA fallback</text>
+      <rect x="390" y="364" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="380" class="sv-label" fill="#a3e635">settings.rs</text>
+      <text x="404" y="394" class="sv-dim">settings.yaml · agent command lives here</text>
+      <rect x="390" y="412" width="270" height="38" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="404" y="428" class="sv-label" fill="#a3e635">main.rs</text>
+      <text x="404" y="442" class="sv-dim">/api/* routes · port fallback · shutdown</text>
+    </g>
+    <text x="525" y="485" text-anchor="middle" class="sv-dim">axum · tokio · agent-client-protocol 5.6.1</text>
+    <text x="525" y="500" text-anchor="middle" class="sv-dim">rusqlite · rust-embed · serde</text>
+
+    <!-- AGENT -->
+    <rect x="790" y="60" width="230" height="190" rx="12" fill="#0d1017" stroke="#f472b6" stroke-opacity=".5"/>
+    <text x="905" y="88" text-anchor="middle" class="sv-title" fill="#f472b6">AGENT · child process</text>
+    <text x="905" y="105" text-anchor="middle" class="sv-sub">crow-cli acp2 (configurable)</text>
+    <g font-size="11.5">
+      <rect x="808" y="122" width="194" height="34" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="905" y="143" text-anchor="middle" class="sv-label">persistent IPython kernel</text>
+      <rect x="808" y="164" width="194" height="34" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="905" y="185" text-anchor="middle" class="sv-label">execute + subtools</text>
+      <rect x="808" y="206" width="194" height="34" rx="7" fill="#11151f" stroke="#1e2433"/>
+      <text x="905" y="227" text-anchor="middle" class="sv-label">MCP client (incl. crow-fun)</text>
+    </g>
+
+    <!-- SQLITE -->
+    <g>
+      <path d="M 800 380 a 105 18 0 0 1 210 0 v 90 a 105 18 0 0 1 -210 0 z" fill="#0d1017" stroke="#fbbf24" stroke-opacity=".5"/>
+      <ellipse cx="905" cy="380" rx="105" ry="18" fill="#11151f" stroke="#fbbf24" stroke-opacity=".5"/>
+      <text x="905" y="415" text-anchor="middle" class="sv-title" fill="#fbbf24">chat.db</text>
+      <text x="905" y="435" text-anchor="middle" class="sv-dim">sessions · messages</text>
+      <text x="905" y="450" text-anchor="middle" class="sv-dim">events · canvas (one row)</text>
+    </g>
+
+    <!-- ARROWS -->
+    <!-- WS -->
+    <path id="pWS" d="M 290 95 H 370" stroke="#22d3ee" stroke-width="1.6" fill="none" marker-start="url(#arrC)" marker-end="url(#arrC)"/>
+    <text x="330" y="82" text-anchor="middle" class="sv-label" fill="#22d3ee">WS /acp</text>
+    <text x="330" y="112" text-anchor="middle" class="sv-dim">raw JSON-RPC</text>
+    <!-- canvas poll -->
+    <path id="pPoll" d="M 290 239 H 370" stroke="#7a8499" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#arr)"/>
+    <text x="330" y="228" text-anchor="middle" class="sv-dim">/api/canvas</text>
+    <path d="M 370 262 H 290" stroke="#7a8499" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#arr)"/>
+    <text x="330" y="278" text-anchor="middle" class="sv-dim">/canvas/file</text>
+    <!-- assets -->
+    <path id="pAssets" d="M 370 335 H 290" stroke="#a3e635" stroke-width="1.4" fill="none" marker-end="url(#arr)" opacity=".8"/>
+    <text x="330" y="324" text-anchor="middle" class="sv-dim" fill="#a3e635">GET / · dist</text>
+    <!-- stdio -->
+    <path id="pStdio" d="M 680 143 H 790" stroke="#f472b6" stroke-width="1.6" fill="none" marker-start="url(#arrM)" marker-end="url(#arrM)"/>
+    <text x="735" y="130" text-anchor="middle" class="sv-label" fill="#f472b6">stdio</text>
+    <text x="735" y="160" text-anchor="middle" class="sv-dim">ACP v1/v2</text>
+    <text x="735" y="174" text-anchor="middle" class="sv-dim">spawn · supervise</text>
+    <!-- mcp -->
+    <path id="pMcp" d="M 790 210 C 735 210 735 239 680 239" stroke="#f472b6" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arrM)"/>
+    <text x="737" y="262" text-anchor="middle" class="sv-dim" fill="#f472b6">POST /mcp</text>
+    <text x="737" y="276" text-anchor="middle" class="sv-dim">show_html</text>
+    <!-- tap -->
+    <path id="pTap" d="M 680 431 C 740 431 745 420 800 420" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arrA)"/>
+    <text x="738" y="408" text-anchor="middle" class="sv-dim" fill="#fbbf24">tap every frame</text>
+
+    <!-- flow dots -->
+    <circle r="3.2" fill="#22d3ee"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#pWS"/></animateMotion></circle>
+    <circle r="3.2" fill="#f472b6"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#pStdio"/></animateMotion></circle>
+    <circle r="3" fill="#f472b6"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#pMcp"/></animateMotion></circle>
+    <circle r="3" fill="#fbbf24"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#pTap"/></animateMotion></circle>
+    <circle r="2.6" fill="#7a8499"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#pPoll"/></animateMotion></circle>
+  </svg>
+  <div class="figcap"><b>fig 1.</b> One host, one agent, many browsers. Solid arrows are the live
+  JSON-RPC path; dashed arrows are the canvas side-channel. Every frame in either direction is
+  tapped into SQLite before it moves on.</div>
+  </div>
+</section>
+
+<section id="prompt">
+  <h2><span>02</span> · the life of a prompt</h2>
+  <p class="lede">What actually happens between pressing send (or pulling the lever) and the
+  thread settling. The host is a <b>tap</b>, not a terminator: frames pass through untouched while
+  the database quietly materializes the chat.</p>
+
+  <div class="fig">
+  <svg viewBox="0 0 1040 620" role="img" aria-label="sequence diagram of a prompt turn">
+    <defs>
+      <marker id="sarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9aa4b9"/>
+      </marker>
+    </defs>
+    <!-- lifeline headers -->
+    <rect x="60" y="18" width="180" height="42" rx="9" fill="#11151f" stroke="#22d3ee" stroke-opacity=".5"/>
+    <text x="150" y="44" text-anchor="middle" class="sv-title" fill="#22d3ee">browser</text>
+    <rect x="430" y="18" width="180" height="42" rx="9" fill="#11151f" stroke="#a78bfa" stroke-opacity=".5"/>
+    <text x="520" y="44" text-anchor="middle" class="sv-title" fill="#a78bfa">rust host</text>
+    <rect x="800" y="18" width="180" height="42" rx="9" fill="#11151f" stroke="#f472b6" stroke-opacity=".5"/>
+    <text x="890" y="44" text-anchor="middle" class="sv-title" fill="#f472b6">agent</text>
+    <line x1="150" y1="60" x2="150" y2="600" stroke="#1e2433" stroke-dasharray="4 5"/>
+    <line x1="520" y1="60" x2="520" y2="600" stroke="#1e2433" stroke-dasharray="4 5"/>
+    <line x1="890" y1="60" x2="890" y2="600" stroke="#1e2433" stroke-dasharray="4 5"/>
+
+    <!-- 1 -->
+    <line x1="150" y1="105" x2="520" y2="105" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="335" y="96" text-anchor="middle" class="sv-label">session/prompt {sessionId, prompt}</text>
+    <!-- 2 note -->
+    <rect x="380" y="122" width="280" height="34" rx="6" fill="#1a1607" stroke="#fbbf24" stroke-opacity=".4"/>
+    <text x="520" y="143" text-anchor="middle" class="sv-dim" fill="#fbbf24">tap_client → events · pending[id] = method</text>
+    <!-- 3 -->
+    <line x1="520" y1="185" x2="890" y2="185" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="705" y="176" text-anchor="middle" class="sv-label">forwarded raw · UntypedMessage</text>
+    <!-- 4 -->
+    <line x1="890" y1="230" x2="520" y2="230" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="705" y="221" text-anchor="middle" class="sv-label">session/update · agent_message_chunk</text>
+    <!-- 5 note -->
+    <rect x="380" y="247" width="280" height="34" rx="6" fill="#1a1607" stroke="#fbbf24" stroke-opacity=".4"/>
+    <text x="520" y="268" text-anchor="middle" class="sv-dim" fill="#fbbf24">tap_agent → append to the open message</text>
+    <!-- 6 -->
+    <line x1="520" y1="310" x2="150" y2="310" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="335" y="301" text-anchor="middle" class="sv-label">broadcast verbatim → every tab</text>
+
+    <!-- tool loop box -->
+    <rect x="80" y="338" width="880" height="118" rx="9" fill="none" stroke="#a78bfa" stroke-opacity=".45" stroke-dasharray="6 5"/>
+    <text x="96" y="360" class="sv-dim" fill="#a78bfa">loop · once per tool call (execute, fs, web, …)</text>
+    <line x1="890" y1="390" x2="520" y2="390" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="705" y="381" text-anchor="middle" class="sv-label">tool_call / tool_call_update</text>
+    <line x1="520" y1="432" x2="150" y2="432" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="335" y="423" text-anchor="middle" class="sv-label">broadcast + merge into message parts</text>
+
+    <!-- end -->
+    <line x1="890" y1="492" x2="520" y2="492" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="705" y="483" text-anchor="middle" class="sv-label">v1: response {stopReason} · v2: state_update idle</text>
+    <rect x="380" y="509" width="280" height="34" rx="6" fill="#1a1607" stroke="#fbbf24" stroke-opacity=".4"/>
+    <text x="520" y="530" text-anchor="middle" class="sv-dim" fill="#fbbf24">messages.status ← complete</text>
+    <line x1="520" y1="572" x2="150" y2="572" stroke="#9aa4b9" stroke-width="1.4" marker-end="url(#sarr)"/>
+    <text x="335" y="563" text-anchor="middle" class="sv-label">final frame → the thread settles</text>
+  </svg>
+  <div class="figcap"><b>fig 2.</b> A turn, end to end. Amber notes are SQLite writes. The v1/v2
+  difference at the end is load-bearing: finalizing on v2's bare prompt-ack would close the
+  message while it is still streaming, so v2 turns finalize on the <b>idle</b> state update instead.</div>
+  </div>
+</section>
+
+<section id="modules">
+  <h2><span>03</span> · the backend, module by module</h2>
+  <p class="lede">Nine small Rust modules, ~2073 lines total. Each one owns exactly one concern,
+  and the comments in the source read like design docs — because they are.</p>
+  <div class="grid">
+    <div class="card" style="--ac:var(--lime)"><div class="fn">main.rs <small>216 lines</small></div><p>Wires the axum router: <code>/acp</code>, <code>/api/settings|status|sessions|…</code>, the canvas router, and the asset fallback. Binds with <b>upward port fallback</b> (100 tries) — a taken port means another instance owns its agent, so this one moves up and says so loudly. The winning port is what the MCP URL points at.</p></div>
+    <div class="card" style="--ac:var(--violet)"><div class="fn">host.rs <small>454 lines</small></div><p>The supervisor loop: spawn the agent, probe it, run the connection, restart on death (1s pause) or on a <code>Restart(new spec)</code> control. The proxy fans agent notifications out to every browser, routes agent→client requests (permissions, elicitation) to the session's owning tab, and <b>parks the responder</b> until that tab answers.</p></div>
+    <div class="card" style="--ac:var(--violet)"><div class="fn">negotiate.rs <small>208 lines</small></div><p><b>The probe IS the connection.</b> One raw <code>initialize</code> with union v1+v2 params on the live channel; whatever frames arrive meanwhile are buffered and replayed. The answer's <code>protocolVersion</code> picks v1 or v2 — no second spawn, no second handshake. The result is cached to answer every browser's own initialize.</p></div>
+    <div class="card" style="--ac:var(--cyan)"><div class="fn">bridge.rs <small>162 lines</small></div><p>The <code>/acp</code> WebSocket. Registers each tab, taps client frames, fixes an empty <code>cwd</code> to the host's real directory, and <b>merges the host's own MCP server</b> into every session/new|resume|load. Browser responses resolve parked agent requests; a disconnect fails them so the agent never hangs on a dead tab.</p></div>
+    <div class="card" style="--ac:var(--amber)"><div class="fn">db.rs <small>546 lines</small></div><p>SQLite ownership. <code>events</code> is the full transcript log; <code>sessions</code> + <code>messages</code> are materialized from the frame stream: chunks append to the open message, thoughts and tool calls become <b>parts</b>, tool updates merge by <code>toolCallId</code>, resume wipes and rebuilds so history never doubles.</p></div>
+    <div class="card" style="--ac:var(--mag)"><div class="fn">canvas.rs <small>301 lines</small></div><p>A deliberately <b>hand-rolled MCP server</b> on <code>POST /mcp</code>: initialize, tools/list, tools/call, ping — the whole surface a tool-only server needs. One tool, <code>show_html</code>. Validates the target (a missing file is an <code>isError</code> the agent can fix), writes the single canvas row, serves the file back for the iframe. CORS for the dev flow.</p></div>
+    <div class="card" style="--ac:var(--lime)"><div class="fn">settings.rs <small>132 lines</small></div><p><code>settings.yaml</code>, written with defaults on first run so it is always discoverable. The agent's argv, cwd and env live here — <b>not in the browser</b>. Changing the agent spec via the API sends a Restart to the supervisor.</p></div>
+    <div class="card" style="--ac:var(--lime)"><div class="fn">assets.rs <small>36 lines</small></div><p>rust-embed over <code>packages/web/dist</code>: release embeds the frontend at compile time, debug reads it from disk — so UI iteration is just <code>bun run web:build</code>, no backend restart. Unknown paths fall back to index.html (SPA).</p></div>
+    <div class="card" style="--ac:var(--dim)"><div class="fn">state.rs <small>18 lines</small></div><p>The shared <code>AppState</code>: db, host handle, settings, and the <code>mcp_url</code> derived from the <i>actual</i> bound port — the one fact every session injection needs.</p></div>
+  </div>
+</section>
+
+<section id="decisions">
+  <h2><span>04</span> · design decisions that make it work</h2>
+  <p class="lede">The interesting engineering is in the choices, not the line count. These are the
+  ones the source itself calls out.</p>
+  <div class="decisions">
+    <div class="decision" style="--ac:var(--cyan)"><div class="t">raw params, end to end</div><div class="d">Frames cross the bridge as untyped JSON-RPC. The pinned ACP schema lags the agent — crow-cli emits updates the SDK doesn't know yet — so a typed round trip would <b>silently drop fields</b>. Untyped in, untyped out; the tap reads what it understands and ignores the rest.</div></div>
+    <div class="decision" style="--ac:var(--violet)"><div class="t">one probe, one connection</div><div class="d">Negotiation happens on the live channel with a union initialize (v2's fields plus v1's identity/capabilities). A v2-capable peer answers 2; a v1-only peer answers 1. Non-answer frames are buffered and replayed through a duplex relay, so nothing the agent said during the handshake is lost.</div></div>
+    <div class="decision" style="--ac:var(--mag)"><div class="t">backend owns all state</div><div class="d">The canvas is <b>one SQLite row</b> (id = 1, enforced by a CHECK). The frontend polls and renders; closing posts to the API and lets the next poll confirm. The panel never decides anything on its own — refresh a tab, open a second one, and the truth is identical.</div></div>
+    <div class="decision" style="--ac:var(--mag)"><div class="t">merge, not clobber</div><div class="d">Every session/new|resume|load gets the host's MCP server injected into <code>mcpServers</code>: the client's other servers survive, a stale <code>crow-fun</code> entry is replaced by the live one, and the list is created if absent. The agent can always reach the canvas; the browser never configures it.</div></div>
+    <div class="decision" style="--ac:var(--amber)"><div class="t">session ownership routing</div><div class="d">Agent→client requests (permission prompts, elicitation) go to the tab that owns the session — tracked from every frame carrying a <code>sessionId</code> — with the newest connection as fallback. The responder is parked in a map until that tab answers; if the tab dies, the request fails cleanly instead of hanging the agent.</div></div>
+    <div class="decision" style="--ac:var(--lime)"><div class="t">every instance owns its agent</div><div class="d">A taken port is never a silent exit and never a client pointed at someone else's agent. The host searches upward for a free port, logs which one won, and derives the MCP URL from it. Two instances = two agents, two databases, zero confusion.</div></div>
+    <div class="decision" style="--ac:var(--gold)"><div class="t">the theme never breaks the tools</div><div class="d">Jackpot is a stage around the chat, not a filter over it. The reading surface, tool cards, code and diffs stay <b>opaque</b>; the thread owns its own scroll; animations are deterministic CSS with negative delays (alive on frame 1), and reduced-motion / forced-colors are respected. Priority order: look like the picture → constant motion → chat usable.</div></div>
+  </div>
+</section>
+
+<section id="canvas">
+  <h2><span>05</span> · the canvas loop — how this page got here</h2>
+  <p class="lede">The agent's second model-facing tool is <code>show_html</code>, and it exists
+  because of this repo. The whole loop is five hops and one database row.</p>
+
+  <div class="lane-label">open path</div>
+  <div class="pipeflow">
+    <div class="pnode" style="--ac:var(--mag)"><div class="name">agent</div><div class="desc">calls show_html<br>{target, title?}</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--mag)"><div class="name">POST /mcp</div><div class="desc">tools/call on the host's hand-rolled MCP server</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--amber)"><div class="name">canvas row</div><div class="desc">SQLite id=1 upsert: target · kind · open=1</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--cyan)"><div class="name">GET /api/canvas</div><div class="desc">CanvasPanel polls every 2 seconds</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--cyan)"><div class="name">iframe</div><div class="desc">URL direct · file via /canvas/file?path=</div></div>
+  </div>
+  <div class="lane-label">close path</div>
+  <div class="pipeflow">
+    <div class="pnode" style="--ac:var(--dim)"><div class="name">user clicks ✕</div><div class="desc">or opens in a new tab ↗</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--dim)"><div class="name">POST /api/canvas/close</div><div class="desc">sets open=0 on the row</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--dim)"><div class="name">next poll confirms</div><div class="desc">the panel hides — it never decides alone</div></div>
+  </div>
+  <p class="lede" style="margin-top:16px">Details that matter: a nonexistent file target is
+  rejected with <code>isError</code> and a message telling the agent to write the file first;
+  MIME is guessed by extension with HTML as the default; the MCP server answers
+  <code>GET /mcp</code> with 405 (no server-initiated stream — the spec's own answer); and the
+  whole surface was verified against a <b>real fastmcp client</b>, not a mock. This page is a
+  local file served through <code>/canvas/file</code> right now.</p>
+</section>
+
+<section id="frontend">
+  <h2><span>06</span> · the frontend — three packages, one app</h2>
+  <p class="lede">Bun workspaces. The chat app is host-agnostic — it has a VS Code webview
+  sibling — and the web host supplies everything the editor used to.</p>
+
+  <pre class="tree">crow-fun/
+├── <span class="k">backend/</span>            <span class="c">Rust host — the binary that ships it all</span>
+├── <span class="k">packages/chat/</span>      <span class="c">@crow/chat — the app: thread, tool cards, themes, settings</span>
+│   └── src/
+│       ├── web.tsx     <span class="c">browser host (vscode.tsx's sibling)</span>
+│       ├── components/ <span class="c">canvas-panel · chat-session · jackpot/ · tools/ · ui/</span>
+│       ├── lib/        <span class="c">web-settings · acp-tool · compaction · attachments · theme</span>
+│       └── themes/     <span class="c">jackpot.css · machine.css · pantheon.css · light/dark/macchiato</span>
+├── <span class="k">packages/aui/</span>       <span class="c">vendored assistant-ui (MIT): acp · react · core · store · …</span>
+├── <span class="k">packages/web/</span>       <span class="c">browser host shell — NOT a workspace member, isolated install</span>
+│   ├── dev/            <span class="c">stub-agent.ts · debug-serve.ts · serve-dist.ts</span>
+│   └── e2e/            <span class="c">playwright browser tests against the stub</span>
+├── <span class="g">eva-registry/</span>       <span class="c">registry JSON research (EVA-UI components, fetched by hand)</span>
+└── <span class="g">astra-*.md</span>          <span class="c">full frontier-model design replies, committed as provenance</span></pre>
+
+  <h3>who supplies what — <em>settings precedence</em></h3>
+  <div class="prec">
+    <div class="p"><b>injected blob</b><br><span style="color:var(--dim);font-size:11px">&lt;script id="crow-acp-settings"&gt;</span></div>
+    <span class="gt">&gt;</span>
+    <div class="p"><b>URL query</b><br><span style="color:var(--dim);font-size:11px">?url=…&cwd=…</span></div>
+    <span class="gt">&gt;</span>
+    <div class="p"><b>localStorage</b><br><span style="color:var(--dim);font-size:11px">remembered choices</span></div>
+    <span class="gt">&gt;</span>
+    <div class="p"><b>defaults</b><br><span style="color:var(--dim);font-size:11px">whoever served this page</span></div>
+  </div>
+  <p class="lede">The same resolution code serves the editor webview and the standalone page;
+  <code>search</code>, <code>storage</code> and <code>origin</code> are arguments, not globals, so
+  the whole precedence is unit-testable without a browser.</p>
+
+  <div class="grid">
+    <div class="card" style="--ac:var(--cyan)"><div class="fn">ChatSession <small>pure providers</small></div><p><code>useAcpRuntime</code> from the vendored <code>@assistant-ui/acp</code> over the WebSocket, wrapped in <code>AssistantRuntimeProvider</code>. No DOM wrapper — children land directly in the layout. A different endpoint/cwd/protocol/tool-supply <b>remounts</b> the session via React <code>key</code>, because a half-migrated runtime shows one agent's history over another's connection.</p></div>
+    <div class="card" style="--ac:var(--cyan)"><div class="fn">tool cards <small>acp-tool.ts</small></div><p>Reads tool calls the way crow-cli actually sends them: the human title carries <code>read:</code>/<code>edit:</code> prefixes, and the real payload — diffs, terminal output, the code a kernel cell ran — lives in structured content on <code>providerMetadata.acp.content</code>. Syntax highlighting, diff rendering and collapsible reasoning stay intact under every theme.</p></div>
+    <div class="card" style="--ac:var(--violet)"><div class="fn">vendored aui <small>no npm override</small></div><p>The assistant-ui packages the import graph touches, vendored from the MIT fork's build output with internal deps rewritten to <code>workspace:*</code> — bun links these copies, never npm's. A snapshot, not a fork: refresh by re-copying dist, never hand-editing. Registry elements are installed by fetching their JSON and writing the files yourself.</p></div>
+    <div class="card" style="--ac:var(--lime)"><div class="fn">dev loop <small>packages/web</small></div><p><code>stub-agent.ts</code>: a protocol-perfect ACP v2 stub (no model, no network) that fails loudly on unknown methods — sessions live in the agent, and resume replays the transcript <i>before</i> answering, exactly like the real thing. <code>debug-serve.ts</code>: rebuilds the page on its own port pointed at the live backend, injecting the settings blob so no fiddling is needed.</p></div>
+  </div>
+</section>
+
+<section id="jackpot">
+  <h2><span>07</span> · the jackpot theme — a poster you can chat with</h2>
+  <p class="lede">The target is a painted reference poster (<code>image-chat.png</code>): a
+  celestial pantheon over a starry night, with the chat as the slot machine in its center. The
+  rule the user repeated every round: <b>it must look like the picture.</b></p>
+
+  <div class="grid">
+    <div class="card" style="--ac:var(--gold)"><div class="fn">sprite atlas <small>the core trick</small></div><p>The supplied 756×1344 poster PNG is used <b>as-is</b> as an SVG <code>&lt;image&gt;</code> atlas. Hand-authored <code>clipPath</code> contours isolate each figure — buddha, sages, dragons, tigers, the maneki-neko's waving paw — and each clip floats independently over a procedural sky. The painted identities survive instead of being approximated with generic SVG.</p></div>
+    <div class="card" style="--ac:var(--gold)"><div class="fn">constant motion <small>deterministic CSS</small></div><p>Every figure bobs, drifts or dances on pure CSS keyframes with per-figure <code>--ph-period</code>/<code>--ph-phase</code> variables and <b>negative delays</b> — the scene is alive on frame 1, with no timers, no state, no randomness. Fireworks bloom, coins fall, the sun turns, the cat waves. Reduced-motion and forced-colors are handled.</p></div>
+    <div class="card" style="--ac:var(--mag)"><div class="fn">JackpotMachine <small>the chat IS the machine</small></div><p>The current hero: a bulb-framed cabinet holding the real thread. The SPIN lever clicks the <b>actual composer send button</b> — queue editing, attachments and disabled states keep their semantics. Auto-spin only animates the ornamental reels and never sends anything. Turn completion fires the confetti celebration; 777 reels, jackpot readouts and the ribbon quote are pure ornament.</p></div>
+    <div class="card" style="--ac:var(--violet)"><div class="fn">the chrome <small>velvet &amp; bulbs</small></div><p>Marquee frames, winged banners, dragon dividers, velvet backdrops, slot-counter context gauges — a small component library of casino parts. Themes are <code>[data-theme]</code>-scoped CSS; the toggle persists to localStorage, and non-jackpot themes get the plain professional layout with a collapsible session sidebar.</p></div>
+  </div>
+  <div class="chips">
+    <span class="chip hot">pantheon.tsx</span><span class="chip hot">machine.tsx</span><span class="chip">marquee-frame</span>
+    <span class="chip">winged-banner</span><span class="chip">dragon-divider</span><span class="chip">maneki-neko</span>
+    <span class="chip">confetti-burst</span><span class="chip">slot-counter</span><span class="chip">velvet-backdrop</span>
+    <span class="chip">jackpot.css</span><span class="chip">machine.css</span><span class="chip">pantheon.css</span>
+  </div>
+</section>
+
+<section id="astra">
+  <h2><span>08</span> · the astra workflow — the expensive brain</h2>
+  <p class="lede">The theme's design comes from a two-model loop: the session agent (cheap, fast,
+  lives in the repo) consults a frontier model over OpenRouter for the hard visual judgment, and
+  <b>reads its full replies honestly</b> — the cheap model implements what the expensive model designs.</p>
+  <div class="pipeflow">
+    <div class="pnode" style="--ac:var(--cyan)"><div class="name">session agent</div><div class="desc">sends the reference poster + current screenshot + the delta it needs</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--mag)"><div class="name">astra (frontier)</div><div class="desc">64k-token replies: layout, SVG contours, keyframes, standing rules</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--amber)"><div class="name">astra-*.md</div><div class="desc">full replies committed as provenance</div></div>
+    <div class="parrow">→</div>
+    <div class="pnode" style="--ac:var(--lime)"><div class="name">implement + verify</div><div class="desc">contour QA against the real asset, motion probes, screenshots</div></div>
+  </div>
+  <p class="lede" style="margin-top:14px">The sprite-atlas technique itself was Astra's invention
+  (<code>astra-pantheon.md</code>): use the painted poster as an atlas rather than redrawing a
+  dozen illustrated characters. Contours are authored against the reference <i>without rendering
+  them</i>, so contour refinement against the real asset is always the first visual QA pass.
+  FUN.md carries the whole handoff — target description, current state, traps overcome — so a
+  fresh agent can continue without re-deriving anything.</p>
+</section>
+
+<section id="verify">
+  <h2><span>09</span> · verification — the gate</h2>
+  <p class="lede">Nothing lands without the full gate green, and the interesting paths are proven
+  <b>live</b>, against real processes — not mocks.</p>
+  <table>
+    <tr><th>check</th><th>what it proves</th><th>last gate</th></tr>
+    <tr><td><code>bun run web:typecheck</code></td><td>the browser host + app compile clean</td><td class="ok">green</td></tr>
+    <tr><td><code>bun run chat:test</code></td><td>143 unit tests: settings precedence, tool parsing, compaction, attachments, canvas panel, session locking…</td><td class="ok">143 pass</td></tr>
+    <tr><td><code>bun run web:build</code></td><td>vite builds the dist the binary embeds</td><td class="ok">green</td></tr>
+    <tr><td><code>bun run web:e2e</code></td><td>11 playwright tests against the stub agent + served dist: connect, prompt, resume, canvas open/close</td><td class="ok">11 pass</td></tr>
+    <tr><td><code>cargo test</code></td><td>16 tests: port fallback, MCP injection merge, canvas set/get/close, CORS, file serving, supervisor restart</td><td class="ok">16 pass</td></tr>
+    <tr><td>live proofs</td><td>real fastmcp client round-trip · empty mcpServers → agent found show_html · port fallback 16498→16499 · browser screenshots with zero console errors</td><td class="ok">verified</td></tr>
+  </table>
+  <h3>run it</h3>
+  <pre class="tree"><span class="c"># one command builds the frontend, then embeds it into the release binary</span>
+bun run build
+<span class="c"># the binary: spawns crow-cli acp2, serves everything on 127.0.0.1:8787</span>
+./backend/target/release/crow-fun
+<span class="c"># dev: debug binary reads dist from disk — rebuild UI without restarting</span>
+bun run web:build <span class="c">&& cargo run --manifest-path backend/Cargo.toml</span></pre>
+</section>
+
+<div class="foot">
+  <span class="k">tl;dr</span> — crow-fun is a single Rust binary that adopts an agent process,
+  speaks its protocol raw, writes every frame to SQLite, serves a React chat that is itself an
+  ACP client, and hands the agent a canvas tool so it can show you things — like this page.
+  The jackpot theme is the loud part; the ownership model is the load-bearing part.
+  <span class="cursor"></span>
+</div>
+
+</div>
+</body>
+</html>
