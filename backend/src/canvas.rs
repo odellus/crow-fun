@@ -7,6 +7,9 @@
 //! or a file path (served back through `GET /canvas/file?path=`). Mode
 //! `editor`: target is a source file the frontend opens in CodeMirror with a
 //! file explorer beside it, backed by `/api/editor/{list,read,write}`.
+//! `terminal`: target is an absolute directory — the cwd of a real PTY shell
+//! the USER interacts with via xterm.js (`/api/terminal`). The agent opens
+//! it; the agent cannot type into it.
 //! `show_html` remains as an alias for mode=html. The SQLite row is the
 //! single source of truth — the frontend polls `GET /api/canvas` and closes
 //! via `POST /api/canvas/close`; it never decides anything itself.
@@ -68,13 +71,13 @@ async fn cors(req: Request<axum::body::Body>, next: Next) -> Response {
 
 const SHOW_CANVAS_TOOL: &str = r#"{
   "name": "show_canvas",
-  "description": "Show something in the chat's canvas panel beside the conversation. Mode 'html' (default): render a website or HTML file in an iframe — call after writing an HTML file, or to preview any URL. Mode 'editor': open a source file in a CodeMirror editor with a resizable, collapsible file explorer on the right; the user can browse, edit, and save files. Use 'editor' when the user asks to see or edit a file.",
+  "description": "Show something in the chat's canvas panel beside the conversation. Mode 'html' (default): render a website or HTML file in an iframe — call after writing an HTML file, or to preview any URL. Mode 'editor': open a source file in a CodeMirror editor with a resizable, collapsible file explorer on the right; the user can browse, edit, and save files. Mode 'terminal': open an interactive terminal for the USER at target (an absolute directory path — the shell's cwd). The agent cannot run commands or send input through this terminal; it is exclusively the user's. Use 'editor' when the user asks to see or edit a file, 'terminal' when they want a shell.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "string",
-        "description": "Mode html: an http(s) URL or an absolute path to an HTML file. Mode editor: an absolute path to the source file to open. File targets must be absolute."
+        "description": "Mode html: an http(s) URL or an absolute path to an HTML file. Mode editor: an absolute path to the source file to open. Mode terminal: an absolute path to the directory the user's shell spawns in. File and directory targets must be absolute."
       },
       "title": {
         "type": "string",
@@ -82,8 +85,8 @@ const SHOW_CANVAS_TOOL: &str = r#"{
       },
       "mode": {
         "type": "string",
-        "enum": ["html", "editor"],
-        "description": "What the canvas shows: 'html' (iframe preview, the default) or 'editor' (CodeMirror + file explorer)."
+        "enum": ["html", "editor", "terminal"],
+        "description": "What the canvas shows: 'html' (iframe preview, the default), 'editor' (CodeMirror + file explorer), or 'terminal' (a user-only interactive shell at target)."
       }
     },
     "required": ["target"]
@@ -106,10 +109,19 @@ fn call_tool(db: &Db, id: &Value, req: &Value, client: &str) -> Value {
     };
     // show_html is the legacy alias: always html mode.
     let mode = if name == "show_html" { "html" } else { args.get("mode").and_then(Value::as_str).unwrap_or("html") };
-    if mode != "html" && mode != "editor" {
-        return rpc_error(id, -32602, format!("unknown mode: {mode} (expected 'html' or 'editor')"));
+    if mode != "html" && mode != "editor" && mode != "terminal" {
+        return rpc_error(id, -32602, format!("unknown mode: {mode} (expected 'html', 'editor' or 'terminal')"));
     }
-    let kind = if mode == "html" && (target.starts_with("http://") || target.starts_with("https://")) { "url" } else { "file" };
+    if mode == "terminal" {
+        let p = std::path::Path::new(target);
+        if !p.is_absolute() || !p.is_dir() {
+            return json!({"jsonrpc": "2.0", "id": id, "result": {
+                "content": [{"type": "text", "text": format!("mode=terminal takes an absolute path to an existing directory — the cwd the user's shell spawns in (got {target}).")}],
+                "isError": true
+            }});
+        }
+    }
+    let kind = if mode == "terminal" { "dir" } else if mode == "html" && (target.starts_with("http://") || target.starts_with("https://")) { "url" } else { "file" };
     if kind == "file" && !std::path::Path::new(target).is_absolute() {
         return json!({"jsonrpc": "2.0", "id": id, "result": {
             "content": [{"type": "text", "text": format!("File targets must be absolute paths (got {target}). Prepend the working directory and call show_canvas again.")}],
@@ -129,6 +141,8 @@ fn call_tool(db: &Db, id: &Value, req: &Value, client: &str) -> Value {
     tracing::info!("canvas shows {target} ({kind}, {mode})");
     let shown = if mode == "editor" {
         format!("The canvas now shows {target} in the editor, with a file explorer beside it.")
+    } else if mode == "terminal" {
+        format!("The canvas now shows a terminal at {target}. It is the user's shell — you cannot send input to it.")
     } else {
         format!("The canvas now shows {target}. It is rendered in the chat beside this conversation.")
     };
@@ -320,7 +334,7 @@ mod tests {
         let tools = body["result"]["tools"].as_array().unwrap();
         assert_eq!(tools[0]["name"], "show_canvas");
         let modes = tools[0]["inputSchema"]["properties"]["mode"]["enum"].as_array().unwrap();
-        assert_eq!(modes, &["html", "editor"]);
+        assert_eq!(modes, &["html", "editor", "terminal"]);
 
         let (_, body) = send(&app, rpc(3, "tools/call", json!({
             "name": "show_html", "arguments": {"target": "https://example.com", "title": "Example"}
@@ -371,6 +385,28 @@ mod tests {
             "name": "show_canvas", "arguments": {"target": dir.join("nope.rs").to_str().unwrap(), "mode": "editor"}
         }))).await;
         assert_eq!(body["result"]["isError"], true);
+        tokio::fs::remove_dir_all(&dir).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn terminal_mode_requires_an_absolute_directory() {
+        let app = app();
+        let dir = std::env::temp_dir().join(format!("crow-canvas-term-test-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let (_, body) = send(&app, rpc(1, "tools/call", json!({
+            "name": "show_canvas", "arguments": {"target": dir.to_str().unwrap(), "mode": "terminal"}
+        }))).await;
+        assert_eq!(body["result"]["isError"], false);
+        let (_, canvas) = send(&app, Request::get("/api/canvas").body(Body::empty()).unwrap()).await;
+        assert_eq!(canvas["mode"], "terminal");
+        assert_eq!(canvas["kind"], "dir");
+        // Relative paths and files are both refused.
+        for bad in ["relative/dir", dir.join("nope").to_str().unwrap()] {
+            let (_, body) = send(&app, rpc(2, "tools/call", json!({
+                "name": "show_canvas", "arguments": {"target": bad, "mode": "terminal"}
+            }))).await;
+            assert_eq!(body["result"]["isError"], true, "accepted {bad}");
+        }
         tokio::fs::remove_dir_all(&dir).await.unwrap();
     }
 

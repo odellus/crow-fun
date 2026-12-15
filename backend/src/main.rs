@@ -10,6 +10,7 @@ mod host;
 mod negotiate;
 mod settings;
 mod state;
+mod terminal;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -170,6 +171,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/acp", get(bridge::ws_handler))
+        .route("/api/terminal", get(terminal::ws_handler))
         .route("/api/settings", get(get_settings).put(put_settings))
         .route("/api/status", get(get_status))
         .route("/api/sessions", get(list_sessions))

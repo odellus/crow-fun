@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorCanvas } from "@/components/editor-canvas";
+import { TerminalCanvas } from "@/components/terminal-canvas";
 
 /**
  * The canvas panel — a window onto backend-owned state, nothing more. The
@@ -16,8 +17,8 @@ export type CanvasState = {
   open: boolean;
   target?: string;
   title?: string;
-  kind?: "url" | "file";
-  mode?: "html" | "editor";
+  kind?: "url" | "file" | "dir";
+  mode?: "html" | "editor" | "terminal";
   updatedAt?: string;
 };
 
@@ -25,7 +26,7 @@ const POLL_MS = 2000;
 
 /** The iframe's src: URLs go straight in, files come back through the host. */
 export function canvasSrc(apiBase: string, canvas: CanvasState): string | null {
-  if (!canvas.open || !canvas.target) return null;
+  if (!canvas.open || !canvas.target || canvas.mode === "terminal") return null;
   return canvas.kind === "file"
     ? `${apiBase}/canvas/file?path=${encodeURIComponent(canvas.target)}`
     : canvas.target;
@@ -68,7 +69,8 @@ export function CanvasPanel({ apiBase, clientId = "default", onOpenChange }: {
 
   const src = canvasSrc(apiBase, canvas);
   const isEditor = canvas.open && canvas.mode === "editor" && !!canvas.target;
-  if (!src && !isEditor) return null;
+  const isTerminal = canvas.open && canvas.mode === "terminal" && !!canvas.target;
+  if (!src && !isEditor && !isTerminal) return null;
   const label = canvas.title || canvas.target || "Canvas";
   return (
     <aside
@@ -84,7 +86,7 @@ export function CanvasPanel({ apiBase, clientId = "default", onOpenChange }: {
           {label}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          {!isEditor && (
+          {!isEditor && !isTerminal && (
             <Button
               variant="ghost"
               size="sm"
@@ -112,6 +114,10 @@ export function CanvasPanel({ apiBase, clientId = "default", onOpenChange }: {
       {isEditor ? (
         <div className="min-h-0 flex-1">
           <EditorCanvas apiBase={apiBase} target={canvas.target!} />
+        </div>
+      ) : isTerminal ? (
+        <div className="min-h-0 flex-1">
+          <TerminalCanvas apiBase={apiBase} target={canvas.target!} />
         </div>
       ) : (
         <iframe
