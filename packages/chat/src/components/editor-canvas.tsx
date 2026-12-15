@@ -231,6 +231,7 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
             <CodeMirror
               value={content}
               height="100%"
+              className="h-full"
               theme={chrome}
               extensions={extensions}
               onChange={setContent}

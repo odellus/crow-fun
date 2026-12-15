@@ -144,6 +144,9 @@ describe("EditorCanvas", () => {
     expect(treeText).toContain("sub");
     expect(treeText).toContain("a.rs");
     expect(doc.querySelector('[data-testid="editor-save"]').disabled).toBe(true);
+    // @uiw's wrapper div must carry the pane's height, or the editor's
+    // height:100% resolves against auto and grows to content (no scrolling).
+    expect(doc.querySelector(".cm-theme")?.classList.contains("h-full")).toBe(true);
     await act(async () => root.unmount());
   });
 
