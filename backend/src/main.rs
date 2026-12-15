@@ -107,6 +107,30 @@ async fn get_events(
     state.db.events(&id, q.limit.min(1000)).map(Json).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+/// Bind the configured port, or the next free one above it. A taken port
+/// means another instance is already serving its own agent — the answer is a
+/// NEW instance on a new port, never a silent exit (or worse, a client
+/// pointed at the old agent). Every instance owns its agent; the log says
+/// which port actually won so the URL is never a guess.
+async fn bind_with_fallback(host: &str, port: u16) -> anyhow::Result<tokio::net::TcpListener> {
+    const TRIES: u16 = 100;
+    for offset in 0..TRIES {
+        let Some(candidate) = port.checked_add(offset) else { break };
+        let addr = format!("{host}:{candidate}");
+        match tokio::net::TcpListener::bind(&addr).await {
+            Ok(listener) => {
+                if offset > 0 {
+                    tracing::warn!("port {port} is taken — another instance owns it; listening on {candidate} instead");
+                }
+                return Ok(listener);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    anyhow::bail!("no free port in {port}..={port}+{TRIES} on {host}")
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -146,8 +170,8 @@ async fn main() -> anyhow::Result<()> {
         .fallback(assets::serve)
         .with_state(state);
 
-    let addr = format!("{}:{}", config.server.host, config.server.port);
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    let listener = bind_with_fallback(&config.server.host, config.server.port).await?;
+    let addr = listener.local_addr()?;
     tracing::info!("crow-fun listening on http://{addr}");
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
@@ -157,4 +181,29 @@ async fn main() -> anyhow::Result<()> {
         .await?;
     let _ = host.control.send(host::Control::Stop).await;
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn binds_the_configured_port_when_free() {
+        let probe = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+        let listener = bind_with_fallback("127.0.0.1", port).await.unwrap();
+        assert_eq!(listener.local_addr().unwrap().port(), port);
+    }
+
+    #[tokio::test]
+    async fn a_taken_port_falls_back_upward_to_a_free_one() {
+        let held = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let taken = held.local_addr().unwrap().port();
+        let listener = bind_with_fallback("127.0.0.1", taken).await.unwrap();
+        let got = listener.local_addr().unwrap().port();
+        assert_ne!(got, taken, "bound the port another instance owns");
+        assert!(got > taken, "fallback must search upward, not wrap");
+    }
 }
