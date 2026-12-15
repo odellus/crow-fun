@@ -74,7 +74,7 @@ const SHOW_CANVAS_TOOL: &str = r#"{
     "properties": {
       "target": {
         "type": "string",
-        "description": "Mode html: an http(s) URL or a path to an HTML file. Mode editor: a path to the source file to open (absolute, or relative to the working directory)."
+        "description": "Mode html: an http(s) URL or an absolute path to an HTML file. Mode editor: an absolute path to the source file to open. File targets must be absolute."
       },
       "title": {
         "type": "string",
@@ -110,6 +110,12 @@ fn call_tool(db: &Db, id: &Value, req: &Value, client: &str) -> Value {
         return rpc_error(id, -32602, format!("unknown mode: {mode} (expected 'html' or 'editor')"));
     }
     let kind = if mode == "html" && (target.starts_with("http://") || target.starts_with("https://")) { "url" } else { "file" };
+    if kind == "file" && !std::path::Path::new(target).is_absolute() {
+        return json!({"jsonrpc": "2.0", "id": id, "result": {
+            "content": [{"type": "text", "text": format!("File targets must be absolute paths (got {target}). Prepend the working directory and call show_canvas again.")}],
+            "isError": true
+        }});
+    }
     if kind == "file" && !std::path::Path::new(target).is_file() {
         return json!({"jsonrpc": "2.0", "id": id, "result": {
             "content": [{"type": "text", "text": format!("No file at {target} — write it first, then call show_canvas again.")}],
@@ -366,6 +372,22 @@ mod tests {
         }))).await;
         assert_eq!(body["result"]["isError"], true);
         tokio::fs::remove_dir_all(&dir).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn file_targets_must_be_absolute() {
+        let app = app();
+        for mode in ["editor", "html"] {
+            let (_, body) = send(&app, rpc(1, "tools/call", json!({
+                "name": "show_canvas", "arguments": {"target": "Cargo.toml", "mode": mode}
+            }))).await;
+            assert_eq!(body["result"]["isError"], true);
+            assert!(body["result"]["content"][0]["text"].as_str().unwrap().contains("absolute"));
+        }
+        let (_, body) = send(&app, rpc(2, "tools/call", json!({
+            "name": "show_canvas", "arguments": {"target": "https://example.com"}
+        }))).await;
+        assert_eq!(body["result"]["isError"], false);
     }
 
     #[tokio::test]

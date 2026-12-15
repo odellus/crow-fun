@@ -166,6 +166,30 @@ describe("EditorCanvas", () => {
     await act(async () => root.unmount());
   });
 
+  test("up row zooms the explorer out toward / and hides at the root", async () => {
+    const stub = makeStub();
+    stub.dirs.set("/", [{ name: "r", path: "/r", dir: true, size: 0 }]);
+    server = serveStub(stub);
+    const { doc, root, act } = await mount((port) => <EditorCanvas apiBase={`http://localhost:${port}`} target="/r/a.rs" />);
+    const up = doc.querySelector('[data-testid="editor-tree-up"]') as HTMLElement;
+    expect(up).toBeTruthy();
+    await act(async () => { up.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const tree = doc.querySelector('[data-testid="editor-tree"]')!;
+    expect(tree.textContent).toContain("r");
+    expect(doc.querySelector('[data-testid="editor-tree-up"]')).toBeNull();
+    // From the zoomed-out root: expand r, open a file.
+    const nameSpan = (name: string) =>
+      Array.from(tree.querySelectorAll("span") as NodeListOf<HTMLElement>).find((el) => el.textContent === name)!;
+    await act(async () => { nameSpan("r").click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(tree.textContent).toContain("a.rs");
+    await act(async () => { nameSpan("a.rs").click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(doc.querySelector('[data-testid="editor-filename"]').textContent).toBe("a.rs");
+    await act(async () => root.unmount());
+  });
+
   test("folder click lazy-loads children; file click opens it", async () => {
     const stub = makeStub();
     server = serveStub(stub);

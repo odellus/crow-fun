@@ -12,6 +12,7 @@ import {
 } from "react-resizable-panels";
 import { Tree, type NodeApi } from "react-arborist";
 import {
+  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   FileIcon,
@@ -124,6 +125,7 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
   const [treeData, setTreeData] = useState<FsNode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
+  const [rootDir, setRootDir] = useState(() => parentDir(target));
   const scheme = useColorScheme();
   const chrome = useMemo(() => editorChrome(scheme === "dark"), [scheme]);
   const loadedDirs = useRef(new Set<string>());
@@ -149,14 +151,21 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
 
   useEffect(() => { void loadFile(target); }, [target, loadFile]);
 
-  useEffect(() => {
-    const root = parentDir(target);
-    loadedDirs.current.add(root);
-    fetch(`${apiBase}/api/editor/list?path=${encodeURIComponent(root)}`)
+  const loadRoot = useCallback((dir: string) => {
+    setRootDir(dir);
+    loadedDirs.current = new Set([dir]);
+    fetch(`${apiBase}/api/editor/list?path=${encodeURIComponent(dir)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       .then((body: { entries: FsEntry[] }) => setTreeData(toTreeNodes(body.entries)))
       .catch((e) => setError(String(e)));
-  }, [apiBase, target]);
+  }, [apiBase]);
+
+  useEffect(() => { loadRoot(parentDir(target)); }, [target, loadRoot]);
+
+  const goUp = useCallback(() => {
+    const up = parentDir(rootDir);
+    if (up !== rootDir) loadRoot(up);
+  }, [rootDir, loadRoot]);
 
   const save = useCallback(async () => {
     const resp = await fetch(`${apiBase}/api/editor/write`, {
@@ -249,7 +258,19 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
           onCollapse={() => setTreeCollapsed(true)}
           onExpand={() => setTreeCollapsed(false)}
         >
-          <div ref={treeBox.ref} className="h-full min-h-0 overflow-hidden border-l" data-testid="editor-tree">
+          <div className="flex h-full min-h-0 flex-col border-l" data-testid="editor-tree">
+            {rootDir !== "/" && (
+              <div
+                className="flex h-6 shrink-0 cursor-pointer items-center gap-1 px-1 text-xs hover:bg-accent"
+                onClick={goUp}
+                title={`Up to ${parentDir(rootDir)}`}
+                data-testid="editor-tree-up"
+              >
+                <ArrowUpIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">..</span>
+              </div>
+            )}
+            <div ref={treeBox.ref} className="min-h-0 flex-1 overflow-hidden">
             <Tree<FsNode>
               data={treeData}
               width={treeBox.width || 300}
@@ -264,6 +285,7 @@ export function EditorCanvas({ apiBase, target }: { apiBase: string; target: str
             >
               {({ node, style }) => <TreeNode node={node} style={style} onToggle={onToggle} />}
             </Tree>
+            </div>
           </div>
         </Panel>
       </PanelGroup>
