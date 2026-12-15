@@ -13,4 +13,6 @@ pub struct AppState {
     pub host: Host,
     pub settings: Arc<Mutex<Settings>>,
     pub settings_path: PathBuf,
+    /// The host's own MCP endpoint, injected into every session's mcpServers.
+    pub mcp_url: String,
 }

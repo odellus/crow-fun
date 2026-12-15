@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS events(
   ts         TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS events_session ON events(session_id, id);
+CREATE TABLE IF NOT EXISTS canvas(
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  target     TEXT NOT NULL,
+  title      TEXT NOT NULL DEFAULT '',
+  kind       TEXT NOT NULL DEFAULT 'url',
+  open       INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 "#;
 
 impl Db {
@@ -87,6 +95,44 @@ impl Db {
              ON CONFLICT(session_id) DO UPDATE SET updated_at = datetime('now')",
             [session_id],
         ).ok();
+    }
+
+    /// The canvas is one backend-owned slot: the last thing the agent asked
+    /// to show. The frontend only ever reads it.
+    pub fn canvas_set(&self, target: &str, title: &str, kind: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO canvas(id, target, title, kind, open) VALUES(1, ?1, ?2, ?3, 1)
+             ON CONFLICT(id) DO UPDATE SET target = ?1, title = ?2, kind = ?3, open = 1, updated_at = datetime('now')",
+            rusqlite::params![target, title, kind],
+        )?;
+        Ok(())
+    }
+
+    pub fn canvas_get(&self) -> anyhow::Result<Value> {
+        let conn = self.conn.lock().unwrap();
+        let row = conn.query_row(
+            "SELECT target, title, kind, open, updated_at FROM canvas WHERE id = 1",
+            [],
+            |r| Ok(json!({
+                "target": r.get::<_, String>(0)?,
+                "title": r.get::<_, String>(1)?,
+                "kind": r.get::<_, String>(2)?,
+                "open": r.get::<_, i64>(3)? != 0,
+                "updatedAt": r.get::<_, String>(4)?,
+            })),
+        );
+        match row {
+            Ok(v) => Ok(v),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(json!({ "open": false })),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    pub fn canvas_close(&self) -> anyhow::Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("UPDATE canvas SET open = 0, updated_at = datetime('now') WHERE id = 1", [])?;
+        Ok(())
     }
 
     /// A frame the browser sent to the agent.

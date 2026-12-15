@@ -4,6 +4,7 @@
 
 mod assets;
 mod bridge;
+mod canvas;
 mod db;
 mod host;
 mod negotiate;
@@ -151,13 +152,20 @@ async fn main() -> anyhow::Result<()> {
         config.server.port = port;
     }
 
+    // Bind first: the actual port (fallback may move it) is what the agent's
+    // MCP config must point at.
+    let listener = bind_with_fallback(&config.server.host, config.server.port).await?;
+    let addr = listener.local_addr()?;
+    let mcp_url = format!("http://127.0.0.1:{}/mcp", addr.port());
+
     let db = Arc::new(db::Db::open(&data_dir.join("chat.db"))?);
     let host = host::start(config.agent.clone(), db.clone());
     let state = AppState {
-        db,
+        db: db.clone(),
         host: host.clone(),
         settings: Arc::new(Mutex::new(config.clone())),
         settings_path,
+        mcp_url,
     };
 
     let app = Router::new()
@@ -167,11 +175,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/sessions", get(list_sessions))
         .route("/api/sessions/{id}/messages", get(get_messages))
         .route("/api/sessions/{id}/events", get(get_events))
-        .fallback(assets::serve)
-        .with_state(state);
+        .with_state(state)
+        .merge(canvas::router(db))
+        .fallback(assets::serve);
 
-    let listener = bind_with_fallback(&config.server.host, config.server.port).await?;
-    let addr = listener.local_addr()?;
     tracing::info!("crow-fun listening on http://{addr}");
     axum::serve(listener, app)
         .with_graceful_shutdown(async {

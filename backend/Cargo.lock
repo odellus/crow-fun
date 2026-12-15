@@ -484,6 +484,7 @@ dependencies = [
  "clap",
  "futures-channel",
  "futures-util",
+ "http-body-util",
  "mime_guess",
  "rusqlite",
  "rust-embed",
@@ -491,6 +492,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]

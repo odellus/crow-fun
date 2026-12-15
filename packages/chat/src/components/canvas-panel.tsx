@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLinkIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+/**
+ * The canvas panel — a window onto backend-owned state, nothing more. The
+ * agent's `show_html` MCP tool writes one SQLite row; this component polls
+ * `GET /api/canvas` and renders what it finds in an iframe. Closing calls
+ * `POST /api/canvas/close` and lets the next poll confirm it: the panel never
+ * decides on its own that the canvas is shut.
+ */
+
+export type CanvasState = {
+  open: boolean;
+  target?: string;
+  title?: string;
+  kind?: "url" | "file";
+  updatedAt?: string;
+};
+
+const POLL_MS = 2000;
+
+/** The iframe's src: URLs go straight in, files come back through the host. */
+export function canvasSrc(apiBase: string, canvas: CanvasState): string | null {
+  if (!canvas.open || !canvas.target) return null;
+  return canvas.kind === "file"
+    ? `${apiBase}/canvas/file?path=${encodeURIComponent(canvas.target)}`
+    : canvas.target;
+}
+
+export function CanvasPanel({ apiBase }: { apiBase: string }) {
+  const [canvas, setCanvas] = useState<CanvasState>({ open: false });
+
+  const refresh = useCallback(async () => {
+    try {
+      const resp = await fetch(`${apiBase}/api/canvas`);
+      if (resp.ok) setCanvas((await resp.json()) as CanvasState);
+    } catch {
+      // Host unreachable: keep the last state the backend told us about.
+    }
+  }, [apiBase]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const close = useCallback(async () => {
+    try {
+      await fetch(`${apiBase}/api/canvas/close`, { method: "POST" });
+    } finally {
+      void refresh();
+    }
+  }, [apiBase, refresh]);
+
+  const src = canvasSrc(apiBase, canvas);
+  if (!src) return null;
+  const label = canvas.title || canvas.target || "Canvas";
+  return (
+    <aside
+      data-testid="canvas-panel"
+      className="flex h-full min-h-0 w-1/2 min-w-0 flex-col border-l"
+    >
+      <div className="flex items-center gap-2 border-b px-3 py-1.5">
+        <span
+          className="text-muted-foreground truncate font-mono text-xs"
+          title={canvas.target}
+          data-testid="canvas-title"
+        >
+          {label}
+        </span>
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Open in new tab"
+            title="Open in new tab"
+            className="size-7 p-0"
+            onClick={() => window.open(src, "_blank")}
+          >
+            <ExternalLinkIcon aria-hidden className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Close canvas"
+            title="Close canvas"
+            data-testid="canvas-close"
+            className="size-7 p-0"
+            onClick={() => void close()}
+          >
+            <XIcon aria-hidden className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <iframe
+        data-testid="canvas-iframe"
+        src={src}
+        title={label}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        className="min-h-0 w-full flex-1 border-0 bg-white"
+      />
+    </aside>
+  );
+}

@@ -486,6 +486,25 @@ export function startStubAgent(options: StubOptions = {}): StubAgent {
     hostname: host,
     port: options.port ?? 0,
     fetch(request, srv) {
+      // The page polls the backend's canvas API on the same origin it reads
+      // the ACP endpoint from; the stub stands in for that backend, so it
+      // answers the canvas contract (always closed — the stub has no tools)
+      // with the CORS headers the cross-origin dev flow needs.
+      const url = new URL(request.url);
+      const cors = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "content-type",
+      };
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: cors });
+      }
+      if (url.pathname === "/api/canvas") {
+        return Response.json({ open: false }, { headers: cors });
+      }
+      if (url.pathname === "/api/canvas/close" && request.method === "POST") {
+        return Response.json({ open: false }, { headers: cors });
+      }
       if (srv.upgrade(request, { data: { initialized: false } })) {
         return undefined;
       }

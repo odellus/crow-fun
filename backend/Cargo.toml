@@ -21,6 +21,10 @@ tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+[dev-dependencies]
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+
 # The schema crate's test binary DWARF exceeds the 4 GiB limit of 32-bit
 # .debug_info relocations; split DWARF links cleanly (same fix as crow's root).
 [profile.dev]

@@ -5,6 +5,7 @@ import { useAcpConnectionState, useAcpSessionTitle } from "@assistant-ui/acp";
 import { JackpotMachine, JackpotWelcome } from "@/components/jackpot/machine";
 import { useThemeName } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { CanvasPanel } from "@/components/canvas-panel";
 import { ChatSession, ChatThread } from "@/components/chat-session";
 import { ContextGauge } from "@/components/context-meter";
 import { ModelSelector } from "@/components/model-selector";
@@ -119,6 +120,14 @@ function App() {
   const { settings, warnings, error } = resolved;
   const mcp = useMemo(() => parseMcpConfig(settings.mcpConfig), [settings.mcpConfig]);
   const endpoint = endpointOf(settings, pageOrigin);
+  // The canvas API lives on the same host as the ACP endpoint — derive its
+  // HTTP origin from the ws(s) URL so a page served from elsewhere (the dev
+  // static server) still reads the backend that owns the state.
+  const apiBase = useMemo(() => {
+    const u = new URL(endpoint, pageOrigin ?? "http://localhost");
+    const proto = u.protocol === "wss:" ? "https:" : u.protocol === "ws:" ? "http:" : u.protocol;
+    return `${proto}//${u.host}`;
+  }, [endpoint]);
   const save = useCallback((next: WebSettings) => {
     saveSettings(storage, next);
     // Re-read rather than adopt `next`: storage is the source of truth from here
@@ -168,11 +177,14 @@ function App() {
                   {error ?? sessionError}
                 </p>
               )}
-              <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full min-h-0 min-w-0 flex-col">
-                <div className="min-h-0 flex-1">
-                  <ChatThread composerStatus={ComposerStatus} />
-                </div>
-              </main>
+              <div className="flex h-full min-h-0 min-w-0 flex-1">
+                <main aria-label="Crow chat" data-host="web" className="crow-chat-layout flex h-full min-h-0 min-w-0 flex-1 flex-col">
+                  <div className="min-h-0 flex-1">
+                    <ChatThread composerStatus={ComposerStatus} />
+                  </div>
+                </main>
+                <CanvasPanel apiBase={apiBase} />
+              </div>
             </div>
           </div>
         )
